@@ -84,7 +84,8 @@ JSON으로 답하라: thought(남에게 말하지 않는 솔직한 속마음, �
   const obj = props => ({ type: 'object', properties: props, required: Object.keys(props), additionalProperties: false });
 
   // ---- 내장 AI 연결 ----
-  const link = { on: false, base: '', model: '', use: true };
+  // rest: 사용량을 넘겨 쉬는 동안의 끝 시각. live: 지금 AI에게 물어봐도 되는가
+  const link = { on: false, base: '', model: '', use: true, rest: 0, error: '', get live() { return this.on && this.use && Date.now() >= this.rest; } };
   async function connect() {
     link.on = false;
     const loc = root.location, bases = [];
@@ -105,7 +106,44 @@ JSON으로 답하라: thought(남에게 말하지 않는 솔직한 속마음, �
     if (link.claude) { link.on = true; link.model = 'Claude'; }
     return link.on;
   }
+  // 폰 버전: Firebase AI Logic으로 Gemini에 연결한다. 설정은 gemini.js
+  const hasGemini = () => !!(root.GEMINI && root.GEMINI.siteKey && root.location && root.location.hostname === root.GEMINI.host);
+  let fire = null;
+  async function connectGemini() {
+    if (!hasGemini() || root.navigator.onLine === false) return false;
+    const G = root.GEMINI, V = './vendor/firebase/firebase-';
+    try {
+      if (!fire) {
+        const [app, check, ai] = await Promise.all([import(V + 'app.js'), import(V + 'app-check.js'), import(V + 'ai.js')]);
+        const a = app.initializeApp(G.config);
+        const c = check.initializeAppCheck(a, { provider: new check.ReCaptchaEnterpriseProvider(G.siteKey), isTokenAutoRefreshEnabled: true });
+        fire = { ai, svc: ai.getAI(a, { backend: new ai.GoogleAIBackend() }), token: () => check.getToken(c) };
+      }
+      await fire.token(); // 우리 게임에서 온 요청이라는 출입증. 못 받으면 AI도 쓸 수 없다
+      link.gemini = true; link.on = true; link.rest = 0; link.error = ''; link.model = 'Gemini';
+    } catch (e) { link.error = '출입증(App Check) 실패'; console.warn('Gemini 연결 실패', e); }
+    return link.on;
+  }
+  const connectAny = async () => await connect() || await connectClaude() || await connectGemini();
+  // Gemini가 모르는 글자 수 제한은 빼고 보낸다
+  const plain = o => Array.isArray(o) ? o.map(plain) : o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).filter(([k]) => k !== 'minLength' && k !== 'maxLength').map(([k, v]) => [k, plain(v)])) : o;
+  let tired = 0;
+  async function askGemini(system, user, schema, ms) {
+    try {
+      const m = fire.ai.getGenerativeModel(fire.svc, { model: root.GEMINI.model, systemInstruction: system,
+        generationConfig: { temperature: 0.9, maxOutputTokens: 1024, responseMimeType: 'application/json', responseJsonSchema: plain(schema), thinkingConfig: { thinkingLevel: 'MINIMAL' } } });
+      const r = await m.generateContent(user, { timeout: Math.min(ms || 15000, 15000) });
+      const j = JSON.parse(r.response.text()); tired = 0; return j;
+    } catch (e) {
+      const status = e.customErrorData && e.customErrorData.status;
+      console.warn('Gemini 응답 실패', status || '', e.message);
+      if (status === 429) { link.rest = Date.now() + (tired++ ? 600000 : 60000); throw new Error('AI 사용량을 넘겨 잠시 쉼'); }
+      if ([400, 401, 403, 404].includes(status) || e.code === 'api-not-enabled') { link.on = false; link.error = `연결 거절 ${status || ''}`.trim(); throw new Error('AI 연결 거절'); }
+      throw new Error(e instanceof SyntaxError ? 'AI 답을 읽지 못함' : 'AI 응답 없음');
+    }
+  }
   async function ask(id, user, schema, ms, system = systemPrompt(id), max = 220) {
+    if (link.gemini) return askGemini(system, user, schema, ms);
     if (link.claude) try {
       return await link.claude.json(`${system}\n\n${user}\n\n다음 JSON 스키마에 맞는 JSON 하나만 출력하라: ${JSON.stringify(schema)}`, { cache: false, signal: AbortSignal.timeout(ms || 45000) });
     } catch (e) { if (e.code === 'not_granted') link.on = false; throw e; }
@@ -180,7 +218,7 @@ JSON으로 답하라: thought(남에게 말하지 않는 솔직한 속마음, �
   }
 
   async function decide(s, id) {
-    if (!link.on || !link.use) return fallback(s, id);
+    if (!link.live) return fallback(s, id);
     const acts = legal(s, id), t0 = Date.now();
     try {
       const j = await ask(id, battlePrompt(s, id), obj({
@@ -225,7 +263,7 @@ JSON으로 답하라. 적마다 thought(왜 그 상대인지 속마음, 열 단�
   async function plot(s) {
     const foes = live(s.foes), base = {}, t0 = Date.now();
     for (const f of foes) base[f.id] = { thought: f.intent.sweep ? '한꺼번에 쓸어버린다.' : `${josa(names[f.intent.target], '을를')} 노린다.`, line: pick(GRUNT[f.id]), by: 'rule' };
-    if (!link.on || !link.use) return base;
+    if (!link.live) return base;
     try {
       const j = await ask(null, foePrompt(s), obj(Object.fromEntries(foes.map(f => [f.id, obj({ thought: str(80),
         target: { type: 'string', enum: [...live(s.party).map(p => p.name), ...(R.canSweep(f) ? [SWEEP] : [])] }, ...(f.kind === 'wolf' ? {} : { line: str(30) }) })]))), 45000, PLOT, 420);
@@ -242,7 +280,7 @@ JSON으로 답하라. 적마다 thought(왜 그 상대인지 속마음, 열 단�
     const u = get(s, id), { treasures } = R.memories(u);
     const news = treasures.filter(m => !m.core), from = news.length ? news : treasures;
     const memory = pick(from.slice(0, 3)), last = memory.soft && u.rel[memory.about] >= 60 ? memory.soft : memory.t; // 소중한 추억에서 하나를 꺼낸다
-    if (link.on && link.use) try {
+    if (link.live) try {
       const j = await ask(id, `${minds(u)}\n\n${ending ? '마지막 전투에서 이겼고 여행이 끝났다.' : '방금 전투가 끝나고 모두 모닥불 앞에 앉았다. 내일은 무너진 다리를 지키는 트롤과 싸워야 한다.'}
 ${voice(u)}지금 문득 이 추억이 떠올랐다: "${last}"
 이 일에 대해 지금 어떤 마음인지 카이나 그 동료에게 말을 건네라. 겪은 일을 사실과 다르게 바꾸지 않는다.
@@ -272,7 +310,7 @@ JSON으로 답하라: line(대사 한두 문장, 쉰 자 안팎으로 짧게)`, 
   const LIKING = ['아직 어렵고 불편해한다.', '나쁘지 않게 생각한다.', '무척 좋아하고 믿는다.'];
   async function campReply(s, id, text, history) {
     const u = get(s, id);
-    if (link.on && link.use) try {
+    if (link.live) try {
       const feeling = await judge(text);
       const about = Object.keys(u.rel).filter(k => k !== 'kai' && text.includes(names[k])); // 말에 나온 동료
       const j = await ask(id, `${minds(u)}\n\n${voice(u)}
@@ -293,6 +331,6 @@ JSON으로 답하라: heard(카이가 한 말의 뜻을 짧게), line(${u.name}�
     return { line: say[id][Math.sign(f) + 1], feeling: f, by: 'rule' };
   }
 
-  root.Brain = { judge, plot, foePrompt, link, connect, connectClaude, decide, fallback, campLine, campReply, orderFor, relWord, battlePrompt, systemPrompt };
+  root.Brain = { judge, plot, foePrompt, link, connectAny, hasGemini, connect, connectClaude, decide, fallback, campLine, campReply, orderFor, relWord, battlePrompt, systemPrompt };
   if (typeof module !== 'undefined') module.exports = root.Brain;
 })(typeof window !== 'undefined' ? window : globalThis);

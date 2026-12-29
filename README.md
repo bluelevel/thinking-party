@@ -4,12 +4,13 @@
 
 - 플레이(폰, PC): `https://bluelevel.github.io/thinking-party/`
 - 폰에 설치: 갤럭시는 크롬 메뉴 → 홈 화면에 추가, 아이폰은 사파리 공유 → 홈 화면에 추가
-- 주소로 여는 버전에는 아직 AI가 연결되어 있지 않아 동료가 저장된 기본 행동으로 움직인다
+- 주소로 여는 버전은 Firebase AI Logic으로 Gemini를 쓴다. 연결이 안 되거나 무료 사용량을 넘기면 저장된 기본 행동으로 움직인다
 
 ## 구조
 빌드 없는 HTML/CSS/JS. 저장소 최상위가 그대로 게임이다.
 
 - `rules.js` 규칙, `ai.js` 성격과 AI 연결, `ui.js` 화면, `fx.js` 동작과 효과음, `sprites.js` 그림, `save.js` 저장
+- `gemini.js` 폰 버전 AI 설정 (모두 공개값), `vendor/firebase/` Firebase JS SDK 13.5.1 (Apache-2.0)
 - `sw.js`, `manifest.webmanifest`, `icons/` 설치와 오프라인
 - `pc/` 내장 AI(llama.cpp + Qwen3 4B)로 하는 Windows용 실행 파일. `pc/build.sh`가 게임과 묶어 zip을 만든다
 

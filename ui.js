@@ -97,11 +97,11 @@
     }).join('');
     $('minds').scrollLeft = at[0]; [...$('minds').children].forEach((c, i) => { c.scrollTop = at[i + 1] || 0; }); // 다시 그려도 보던 자리를 지킨다
   }
-  const WEB = location.protocol === 'https:' && !window.claude; // 인터넷에 올린 폰 버전. 연결할 AI가 없다
+  const WEB = location.protocol === 'https:' && !window.claude; // 인터넷에 올린 폰 버전. AI는 Gemini만 쓸 수 있다
   function drawBrain() {
-    const l = Brain.link, on = l.on && l.use;
+    const l = Brain.link, on = l.live;
     $('brain').className = on ? 'on' : '';
-    $('brain').textContent = l.on ? (l.use ? `AI 켜짐: ${l.model}` : 'AI 꺼짐 (기본 행동)') : WEB ? '동료 판단: 기본 행동' : 'AI 연결 안 됨, 다시 찾기'; $('brain').disabled = WEB && !l.on;
+    $('brain').textContent = l.on ? (!l.use ? 'AI 꺼짐 (기본 행동)' : l.live ? `AI 켜짐: ${l.model}` : 'AI 쉬는 중 (사용량 초과)') : WEB && !Brain.hasGemini() ? '동료 판단: 기본 행동' : l.error ? `AI ${l.error}, 다시 찾기` : 'AI 연결 안 됨, 다시 찾기'; $('brain').disabled = WEB && !l.on && !Brain.hasGemini();
   }
   const say = html => { $('ticker').innerHTML = html; };
   function log(text) { const li = document.createElement('li'); li.textContent = text; $('log').append(li); $('log').scrollTop = 1e6; }
@@ -170,7 +170,7 @@
   function startPlot(me) {
     if (S.plotted === S.round) return;
     const job = Brain.plot(S).then(p => { if (me !== run) return; plots = S.plots = p; S.plotted = S.round; plotting = null; drawUnits(); drawPlots(); if (resolveTurn) checkpoint(); });
-    if (Brain.link.on && Brain.link.use) plotting = job;
+    if (Brain.link.live) plotting = job;
     return job;
   }
 
@@ -278,7 +278,7 @@
       await plan; if (me !== run) return; hush();
       for (const id of MATES) {
         if (R.outcome(S) || R.get(S, id).hp <= 0) continue;
-        turn = id; view[id] = { busy: true }; drawMinds(); follow('minds', id); drawTurns(); if (Brain.link.on && Brain.link.use) bubble(id, '음', true);
+        turn = id; view[id] = { busy: true }; drawMinds(); follow('minds', id); drawTurns(); if (Brain.link.live) bubble(id, '음', true);
         const d = await Brain.decide(S, id);
         if (me !== run) return;
         view[id] = d; drawMinds(); drawBrain();
@@ -344,7 +344,7 @@
   function title() {
     const old = Save.get('auto');
     follow('play'); S = R.newGame(7); scene(false); drawUnits(); drawMinds();
-    $('play').innerHTML = `<h2>카이가 되어 일행을 이끈다</h2><p>카이만 직접 조종한다. 동료 셋은 성격, 관계, 기억을 보고 스스로 행동하고, 명령을 거부하기도 한다. 전투에서 겪은 일은 기억에 남는다.</p>${old ? `<button type="button" class="go" id="resume">이어하기</button> <button type="button" id="start">새로 시작</button><p class="thought" style="margin-top:8px">${summary(old)}</p>` : '<button type="button" class="go" id="start">전투 시작</button>'}`;
+    $('play').innerHTML = `<h2>카이가 되어 일행을 이끈다</h2><p>카이만 직접 조종한다. 동료 셋은 성격, 관계, 기억을 보고 스스로 행동하고, 명령을 거부하기도 한다. 전투에서 겪은 일은 기억에 남는다.</p>${old ? `<button type="button" class="go" id="resume">이어하기</button> <button type="button" id="start">새로 시작</button><p class="thought" style="margin-top:8px">${summary(old)}</p>` : '<button type="button" class="go" id="start">전투 시작</button>'}${WEB && Brain.hasGemini() ? '<p class="thought" style="margin-top:8px">동료에게 쓴 말은 AI가 대답하도록 Google(Gemini)로 전송되고, Google 서비스 개선에 쓰일 수 있다. 이름이나 연락처 같은 개인정보는 쓰지 말자. 메뉴에서 AI를 끌 수 있다.</p>' : ''}`;
   }
   // ---- 저장과 불러오기 ----
   const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
@@ -399,13 +399,13 @@
   function boot(d) { if (!load(d && Save.check({ v: 1, ...d }))) title(); }
   $('brain').addEventListener('click', async () => {
     if (Brain.link.on) Brain.link.use = !Brain.link.use;
-    else { $('brain').textContent = 'AI 찾는 중'; await Brain.connect() || await Brain.connectClaude(); }
+    else { $('brain').textContent = 'AI 찾는 중'; await Brain.connectAny(); }
     drawBrain();
   });
   drawBrain();
   const hot = window.claude?.hot;
   if (hot?.ready) hot.ready(boot); else boot(hot?.data);
-  (async () => { await Brain.connect() || await Brain.connectClaude(); drawBrain(); })();
+  (async () => { await Brain.connectAny(); drawBrain(); })();
   // 홈 화면에 설치하고 인터넷 없이도 열 수 있게 한다
   if (WEB && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
