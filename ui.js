@@ -25,9 +25,9 @@
   // ---- 그리기 ----
   const bar = (n, m, cls) => `<span class="bar ${cls || ''}"><i style="width:${n / m * 100}%"></i></span>`;
   const status = u => u.side === 'foe'
-    ? (u.hp <= 0 ? '' : u.frozen ? '얼어붙음' : plotting ? '작전 짜는 중' : u.intent.sweep ? '전체 공격 준비' : `${R.realTarget(S, u)?.name || ''} 노림`)
+    ? (u.hp <= 0 ? '' : u.frozen ? '얼어붙음' : plotting ? '작전 짜는 중' : u.intent.sweep ? u.breath ? '불숨 준비' : '전체 공격 준비' : `${R.realTarget(S, u)?.name || ''} 노림`)
     : [u.taunt && '도발', u.guard && '방어', u.coverBy && '보호받음'].filter(Boolean).join(' ');
-  const unitHtml = u => `<button type="button" class="unit ${u.kind || u.id}" data-id="${u.id}" tabindex="-1"><span class="fig"><i class="shade"></i>${Sprites.svg(u.kind || u.id, u.id)}</span><span class="tag"><b>${u.name}</b><span class="bar hpbar"><s></s><i></i><span class="hp"></span></span>${u.mmax ? bar(u.mp, u.mmax, 'mp') : ''}</span><span class="aim"></span></button>`;
+  const unitHtml = u => `<button type="button" class="unit ${u.kind || u.id}${u.big ? ' big' : ''}" data-id="${u.id}" tabindex="-1"><span class="fig"><i class="shade"></i>${Sprites.svg(u.kind || u.id, u.id)}</span><span class="tag"><b>${u.name}</b><span class="bar hpbar"><s></s><i></i><span class="hp"></span></span>${u.mmax ? bar(u.mp, u.mmax, 'mp') : ''}</span><span class="aim"></span></button>`;
   const aimHtml = (u, st) => { const t = u.side === 'foe' && !u.frozen && !plotting && u.hp > 0 && phase === 'battle' && !u.intent.sweep && R.realTarget(S, u); return t ? `${Sprites.face(t.id)}<span>노림</span>` : st ? `<span>${st}</span>` : ''; };
   const el = id => document.querySelector(`.unit[data-id="${id}"]`);
   function drawUnits() {
@@ -38,18 +38,21 @@
       if ($(box).dataset.key !== key) { $(box).dataset.key = key; $(box).innerHTML = list.map(unitHtml).join(''); }
       for (const u of list) {
         const e = el(u.id), [hp, mp] = e.querySelectorAll('.bar i'), st = status(u);
-        e.classList.toggle('down', u.hp <= 0); e.classList.toggle('frozen', !!u.frozen); e.classList.toggle('low', u.hp > 0 && u.hp / u.max < .3);
+        e.classList.toggle('down', u.hp <= 0); e.classList.toggle('frozen', !!u.frozen); e.classList.toggle('low', u.hp > 0 && u.hp / u.max < .3); e.classList.toggle('poisoned', u.side === 'ally' && !!u.poison && u.hp > 0); e.classList.toggle('raging', !!u.raging && u.hp > 0);
         e.querySelector('.hp').textContent = `${u.hp}/${u.max}`;
         const aim = e.querySelector('.aim'), want = `${st}|${plotting ? 1 : 0}`; if (aim.dataset.k !== want) { aim.dataset.k = want; aim.innerHTML = aimHtml(u, st); }
         hp.style.width = e.querySelector('.hpbar s').style.width = u.hp / u.max * 100 + '%'; if (mp) mp.style.width = u.mp / u.mmax * 100 + '%';
         e.setAttribute('aria-label', `${u.name} 체력 ${u.hp}/${u.max} ${st}`);
       }
     }
-    $('place').textContent = phase === 'camp' ? '모닥불' : phase === 'end' ? '여행 끝' : `${R.STAGES[S.stage].name}, ${S.round}라운드${S.journey > 1 ? `, ${S.journey}번째 여행` : ''}`;
+    $('place').textContent = phase === 'camp' ? `모닥불, ${S.stage + 1}/${R.STAGES.length} 지나옴` : phase === 'end' ? '여행 끝' : `${S.stage + 1}. ${R.STAGES[S.stage].name}, ${S.round}라운드${S.journey > 1 ? `, ${S.journey}번째 여행` : ''}`;
     drawTurns();
   }
   function drawTurns() { // 행동 순서
-    const show = phase === 'battle'; $('turns').hidden = !show; if (!show) return;
+    const show = phase === 'battle', camping = phase === 'camp'; $('turns').hidden = !show && !camping; $('turns').classList.toggle('route', camping);
+    $('turns').setAttribute('aria-label', camping ? '여행길' : '행동 순서');
+    if (camping) $('turns').innerHTML = R.STAGES.map((t, i) => { const boss = t.foes.find(f => f.big) || t.foes[0]; return `<li class="${i <= S.stage ? 'done' : i === S.stage + 1 ? 'now' : ''}" title="${t.name}">${Sprites.face(boss.kind, boss.id)}<span>${t.name}${i <= S.stage ? ' 지나옴' : i === S.stage + 1 ? ' 다음' : ''}</span></li>`; }).join('');
+    if (!show) return;
     $('turns').innerHTML = [...S.party, { id: 'foes', name: '적', hp: 1 }].map(u => `<li class="${turn === u.id ? 'now' : ''} ${u.hp <= 0 ? 'out' : ''}" title="${u.name}">${u.id === 'foes' ? Sprites.icon('foes') : Sprites.face(u.id)}<span>${u.name}</span></li>`).join('');
   }
   // 말풍선과 생각 풍선
@@ -106,7 +109,7 @@
 
   function pop(e, u) {
     const p = document.createElement('span');
-    p.className = `pop ${e.type === 'heal' ? 'heal' : ''} ${e.crit ? 'crit' : ''}`;
+    p.className = `pop ${e.type === 'heal' ? 'heal' : ''} ${e.crit ? 'crit' : ''} ${e.poison ? 'poison' : ''}`;
     p.innerHTML = `${e.type === 'heal' ? '+' : ''}${e.n}${e.crit ? '<small>치명타!</small>' : e.block ? '<small>막음</small>' : ''}`;
     u.append(p); setTimeout(() => p.remove(), 1100);
   }
@@ -126,7 +129,7 @@
       alive(me);
       drawUnits(); let loud = '';
       for (const e of hits) {
-        const u = el(e.to), big = e.crit || ['smash', 'crush', 'duo', 'fire'].includes(act.skill) || act.from === 'troll';
+        const u = el(e.to), big = e.crit || ['smash', 'crush', 'duo', 'fire'].includes(act.skill) || R.get(S, act.from).big;
         pop(e, u);
         if (e.type === 'dmg') { FX.hurt(u, foe ? -1 : 1, big); if (e.crit) FX.sound('crit'); loud = e.block ? 'clang' : loud === 'clang' ? loud : big ? 'heavy' : 'hit'; }
         log(`  ${R.get(S, e.to).name} ${e.type === 'heal' ? '회복' : '피해'} ${e.n}${e.crit ? ' (치명타)' : ''}`);
@@ -136,6 +139,7 @@
       for (const e of ev) if (e.type === 'down') { log(e.text); say(`<b>${esc(e.text)}</b>`); FX.sound('down'); }
     });
     alive(me);
+    for (const e of ev) if (e.type === 'poison' || e.type === 'rage') { log(`  ${e.text}`); if (e.type === 'rage') { say(`<b>${esc(e.text)}</b>`); FX.sound('growl'); FX.shake(8); await wait(1000); alive(me); } }
     const felt = ev.filter(e => e.type === 'feel');
     for (const e of felt) {
       const key = e.who + '>' + e.about, who = R.get(S, e.who).name, about = R.get(S, e.about).name;
@@ -155,13 +159,22 @@
     if (un) { log(un.text); say(`<b>${un.text}</b>`); FX.sound('duo'); await wait(2400); alive(me); }
   }
 
+  // 라운드가 바뀔 때 독 피해를 보여 준다
+  async function showPoison(ev, me) {
+    if (!ev.length) return;
+    drawUnits(); say('독이 퍼진다. 치유로 풀 수 있다.'); FX.sound('hit');
+    for (const e of ev) { pop(e, el(e.to)); log(`  ${R.get(S, e.to).name} 독 피해 ${e.n}`); }
+    await wait(750); alive(me);
+  }
+
   // ---- 적의 속셈 ----
   let plots = {}, plotting = null;
+  const TRAITS = [['armor', '단단함: 칼과 도끼는 절반만, 마법은 그대로 통한다'], ['fiery', '불의 몸: 화염구는 절반, 빙결은 크게 통한다'], ['poison', '독: 맞으면 두 라운드 동안 아프다. 치유나 물약으로 풀린다'], ['drain', '흡혈: 준 피해의 절반만큼 회복한다'], ['rage', '분노: 체력이 40% 아래면 더 세진다']];
   function drawPlots() {
     const box = $('plots'); box.hidden = phase !== 'battle'; if (box.hidden) { box.innerHTML = ''; return; }
     box.innerHTML = `<h3>적의 속셈</h3>` + (plotting ? '<p class="thought dots">적들이 작전을 짜는 중</p>' : R.live(S.foes).map(f => {
       const p = plots[f.id] || {};
-      return `<p class="plot">${Sprites.face(f.kind, f.id)}<b>${f.name}</b> → ${f.intent.sweep ? '전체 공격' : R.get(S, f.intent.target).name} <span class="by ${p.by}">${p.by === 'ai' ? 'AI 판단' : '기본 행동'}</span><br><span class="thought">${esc(p.thought || '')}</span></p>`;
+      return `<p class="plot">${Sprites.face(f.kind, f.id)}<b>${f.name}</b> → ${f.intent.sweep ? '전체 공격' : R.get(S, f.intent.target).name} <span class="by ${p.by}">${p.by === 'ai' ? 'AI 판단' : '기본 행동'}</span><br><span class="thought">${esc(p.thought || '')}</span>${TRAITS.filter(t => f[t[0]]).map(t => `<span class="trait">${t[1]}</span>`).join('')}</p>`;
     }).join(''));
   }
   // 플레이어가 고민하는 동안 적도 생각한다. 끝나면 노리는 대상이 화면에 나온다.
@@ -260,7 +273,7 @@
     await battle(me);
   }
   async function battle(me) {
-    phase = 'battle'; gain = {}; $('fire').hidden = true; scene(S.stage === 1 ? 'bridge' : 'forest');
+    phase = 'battle'; gain = {}; $('fire').hidden = true; scene(R.STAGES[S.stage].key);
     for (;;) {
       turn = 'kai'; follow('play'); hush(); plots = S.plots || {}; plotting = null; const plan = startPlot(me); drawUnits(); drawMinds(); checkpoint();
       if (R.get(S, 'kai').hp > 0) {
@@ -294,16 +307,16 @@
       const o = R.outcome(S);
       if (o === 'lose') return finish(me, false);
       if (o === 'win') { hadDuo = !!S.duo; R.cheer(S); }
-      if (o === 'win') return S.stage === 0 ? enterCamp(me) : finish(me, true);
-      R.startRound(S);
+      if (o === 'win') return S.stage < R.LAST ? enterCamp(me) : finish(me, true);
+      await showPoison(R.startRound(S), me);
     }
   }
 
   const FIRE = `<svg viewBox="0 0 140 130"><ellipse cx="70" cy="114" rx="66" ry="12" fill="#12082a" opacity=".55"/><g fill="#6b7296" stroke="#1c1230" stroke-width="2.500"><ellipse cx="18" cy="112" rx="13" ry="8"/><ellipse cx="122" cy="112" rx="13" ry="8"/><ellipse cx="42" cy="121" rx="13" ry="7"/><ellipse cx="98" cy="121" rx="13" ry="7"/><ellipse cx="70" cy="123" rx="14" ry="7"/></g><g fill="#ffb27a" opacity=".75"><path d="M26 107q-10-5-16 2 8-2 16-2zM114 107q10-5 16 2-8-2-16-2zM50 116q-8-4-16 1zM106 116q-8-4-16 1zM78 118q-8-4-16 1z"/></g><g stroke="#1c1230" stroke-width="2.500" stroke-linejoin="round"><path d="M24 104L108 84l5 11-84 20z" fill="#8a5236"/><path d="M116 104L32 84l-5 11 84 20z" fill="#74432e"/><ellipse cx="27" cy="110" rx="4.500" ry="6" fill="#e0a878"/><ellipse cx="113" cy="110" rx="4.500" ry="6" fill="#e0a878"/></g></svg><i class="glow"></i><i class="f1"></i><i class="f2"></i><i class="f3"></i>`;
   async function enterCamp(me) {
-    for (const id of MATES) R.remember(R.get(S, id), S.party.some(p => p.hp <= 0) ? '어스름 숲길에서 누군가 쓰러졌지만 겨우 이겼다' : '어스름 숲길 전투에서 모두 살아서 이겼다', 2, 'win');
+    for (const id of MATES) R.remember(R.get(S, id), S.party.some(p => p.hp <= 0) ? `${R.STAGES[S.stage].name}에서 누군가 쓰러졌지만 겨우 이겼다` : `${R.STAGES[S.stage].name} 전투에서 모두 살아서 이겼다`, 2, 'win');
     R.rest(S); turn = null; hush(); FX.sound('win'); phase = 'camp'; camp = { who: 'rina', talks: { rina: [], born: [], sera: [] } }; view = {}; checkpoint();
-    drawCampScene(); say(`모두 상처를 돌보고 물약 하나를 얻었다. 함께 이겨 서로 호감 +5${S.duo && !hadDuo ? '<br><b>리나가 보른에게 호감을 느낀다. 합동기 “방패와 빛”을 쓸 수 있다!</b>' : ''}`);
+    drawCampScene(); say(`모두 상처를 돌보고 물약 하나를 얻었다. 서로 호감 +3${S.duo && !hadDuo ? '<br><b>리나가 보른에게 호감을 느낀다. 합동기 “방패와 빛”을 쓸 수 있다!</b>' : ''}`);
     for (const id of MATES) {
       view[id] = { busy: true }; drawMinds();
       const r = await Brain.campLine(S, id); if (me !== run || phase !== 'camp') return;
@@ -315,7 +328,7 @@
   function drawCamp() {
     $('play').innerHTML = `<h2>모닥불 앞에서</h2><div class="chips" style="margin:0 0 8px">${MATES.map(id => `<button type="button" data-talk="${id}" aria-pressed="${camp.who === id}">${Sprites.face(id)}${R.get(S, id).name}</button>`).join('')}</div>
       <ul class="chat" id="chat"></ul><form id="talkform"><label for="talk">${R.get(S, camp.who).name}에게 할 말</label><div class="say"><input id="talk" maxlength="80" autocomplete="off" placeholder="예: 아까는 고마웠어"><button>말하기</button></div></form>
-      <p style="margin-top:12px"><button type="button" class="go" id="leave">무너진 다리로 출발</button></p>`;
+      <p style="margin-top:12px"><button type="button" class="go" id="leave">다음: ${R.STAGES[S.stage + 1].name}</button></p>`;
     drawCampLog();
     $('talkform').addEventListener('submit', talk);
   }
@@ -329,13 +342,13 @@
     R.remember(R.get(S, id), `모닥불에서 카이가 "${text}"라고 말했다`, Math.abs(r.feeling) >= 4 ? 4 : Math.abs(r.feeling) >= 3 ? 3 : 1);
     h.push({ who: R.get(S, id).name, text: r.line }); view[id] = { ...r, delta }; if (phase === 'camp') { drawCampLog(); drawMinds(); checkpoint(); }
   }
-  function leaveCamp() { const me = ++run; camp = null; view = {}; S.order = ''; R.startStage(S, 1); S.plotted = 0; go(battle(me)); }
+  function leaveCamp() { const me = ++run; camp = null; view = {}; S.order = ''; R.startStage(S, S.stage + 1); S.plotted = 0; go(battle(me)); }
 
   async function finish(me, won, loaded) {
     phase = 'end'; follow('play'); camp = null; turn = null; hush(); if (!loaded) FX.sound(won ? 'win' : 'lose'); if (won && !loaded) R.rest(S);
-    document.body.classList.toggle('lost', !won); scene(won ? 'dawn' : S.stage === 1 ? 'bridge' : 'forest'); drawUnits();
-    say(won ? '<b>승리</b> 다리를 되찾았다.' : '<b>패배</b> 일행이 모두 쓰러졌다.');
-    $('play').innerHTML = `<h2>${won ? '여행이 끝났다' : '다시 도전할까?'}</h2><p>${won ? '동료들이 이번 여행을 돌아본다.' : '다른 명령을 내리거나 모닥불에서 다른 말을 건네 보자.'}</p>${won ? '<button type="button" class="go" id="again">기억을 안고 다시 떠나기</button> ' : Save.get('stage') ? '<button type="button" class="go" id="retry">이 전투 다시 하기</button> ' : ''}<button type="button" id="start">처음부터 다시</button>${won ? '<p class="thought" style="margin-top:8px">다시 떠나면 동료의 기억, 호감도, 합동기가 이어진다.</p>' : ''}`;
+    document.body.classList.toggle('lost', !won); scene(won ? 'dawn' : R.STAGES[S.stage].key); drawUnits();
+    say(won ? '<b>승리</b> 재의 용을 물리쳤다.' : '<b>패배</b> 일행이 모두 쓰러졌다.');
+    $('play').innerHTML = `<h2>${won ? '여행이 끝났다' : '다시 도전할까?'}</h2><p>${won ? '되찾은 다리를 건너 집으로 돌아간다. 동료들이 이번 여행을 돌아본다.' : '다른 명령을 내리거나 모닥불에서 다른 말을 건네 보자.'}</p>${won ? '<button type="button" class="go" id="again">기억을 안고 다시 떠나기</button> ' : Save.get('stage') ? '<button type="button" class="go" id="retry">이 전투 다시 하기</button> ' : ''}<button type="button" id="start">처음부터 다시</button>${won ? '<p class="thought" style="margin-top:8px">다시 떠나면 동료의 기억, 호감도, 합동기가 이어진다.</p>' : ''}`;
     if (!loaded) view = {}; drawMinds(); checkpoint();
     if (won) for (const id of MATES) { if (view[id]?.line) continue; view[id] = { busy: true }; drawMinds(); const r = await Brain.campLine(S, id, true); if (me !== run) return; view[id] = r; drawMinds(); checkpoint(); }
   }
@@ -358,7 +371,8 @@
       camp = { who: MATES.includes(d.camp?.who) ? d.camp.who : 'rina', talks: {} };
       for (const id of MATES) camp.talks[id] = (Array.isArray(d.camp?.talks?.[id]) ? d.camp.talks[id] : []).slice(-40).map(t => ({ who: str(t?.who, 10), text: str(t?.text, 200) }));
       drawCampScene(); say('모닥불 앞이다.'); checkpoint();
-    } else go(phase === 'battle' ? battle(me) : finish(me, !R.live(S.foes).length, true));
+    } else if (phase === 'end' && !R.live(S.foes).length && S.stage < R.LAST) go(enterCamp(me)); // 스테이지가 늘기 전에 끝낸 여행은 다음 길로 이어진다
+    else go(phase === 'battle' ? battle(me) : finish(me, !R.live(S.foes).length, true));
     return true;
   }
   const place = d => d.phase === 'camp' ? '모닥불' : d.phase === 'end' ? '여행 끝' : `${R.STAGES[d.S.stage].name} ${d.S.round}라운드`;

@@ -39,13 +39,13 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 #allies{bottom:5px}#foes{bottom:40cqh;justify-content:center;padding:0 2px}
 .unit{position:relative;flex:1 1 0;max-width:126px;padding:0;border:0;background:none!important;box-shadow:none!important;min-height:0;border-radius:12px;color:var(--ink);cursor:default;font-weight:400}
 .unit:active{transform:none!important}
-.unit.troll{flex-grow:1.75;max-width:230px}
+.unit.big{flex-grow:1.7;max-width:230px}.unit.dragon{flex-grow:2.3;max-width:280px}
 .fig{position:relative;display:block}
 .fig .shade{position:absolute;left:6%;right:6%;bottom:-5px;height:16px;border-radius:50%;background:radial-gradient(#0c0424a8 30%,#0c042400 70%)}
 .unit svg{overflow:visible}
 .fig svg{position:relative;display:block;width:126%;margin:0 -13%;height:clamp(66px,26cqh,150px);transform-origin:50% 100%;animation:breathe 2.8s ease-in-out infinite}
 .unit:nth-child(2) .fig svg{animation-delay:-.9s}.unit:nth-child(3) .fig svg{animation-delay:-1.7s}.unit:nth-child(4) .fig svg{animation-delay:-2.3s}
-#foes .fig svg{height:clamp(62px,23.500cqh,138px)}#foes .troll .fig svg{height:clamp(80px,29.500cqh,176px);width:116%;margin:0 -8%}
+#foes .fig svg{height:clamp(62px,23.500cqh,138px)}#foes .big .fig svg{height:clamp(80px,29.500cqh,176px);width:116%;margin:0 -8%}
 @keyframes breathe{50%{transform:scale(1.012,.978)}}
 .arm{transform-origin:80px 88px}.shaman .arm{transform-origin:40px 94px}.goblin .arm{transform-origin:46px 96px}.troll .arm{transform-origin:40px 100px}
 .tag{display:block;position:relative;z-index:1;margin-top:3px;padding:0 3px}
@@ -60,7 +60,13 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 .bar.mp{height:7px;border:1.5px solid var(--out);margin-top:1px}.bar.mp i{background:linear-gradient(#b8e4ff,#4aa8ff 45%,#2a70d0)}
 .aim{position:absolute;z-index:2;left:50%;top:-12px;transform:translateX(-50%);display:flex;align-items:center;gap:3px;padding:1px 9px 1px 7px;border-radius:99px;background:#7c1f3ce8;border:1.5px solid var(--out);font-size:12.5px;font-weight:700;line-height:20px;white-space:nowrap}
 .aim:empty{display:none}.aim svg{width:24px;height:24px;margin:-5px 0 -1px -4px;overflow:hidden!important;border-radius:50%;background:#ffd9a0}
-#foes .troll .aim{top:-14px}#allies .aim{background:#2a5a9ce8}
+#foes .toad .fig svg{height:clamp(66px,24cqh,140px)}#foes .dragon .fig svg{height:clamp(94px,35cqh,215px)}#foes .bat .fig svg{animation:fly 1.5s ease-in-out infinite}@keyframes fly{0%,100%{transform:translateY(-9%)}50%{transform:translateY(-17%) scale(1.02,.97)}}#foes .ember .fig svg{animation:fly 2.1s ease-in-out infinite}
+#foes .big .aim{top:-14px}#foes .dragon .aim{top:22%;left:80%}
+.unit.poisoned .tag b::after{content:'독';margin-left:4px;padding:0 5px;border-radius:99px;background:#8a3ad0;border:1.5px solid var(--out);font-size:12px;text-shadow:none}.unit.poisoned .hpbar i{background:linear-gradient(#e8b0ff,#a85ae0 45%,#6a2aa8)}
+.pop.poison{color:#f0d0ff;text-shadow:-2px 0 #4a1a78,2px 0 #4a1a78,0 -2px #4a1a78,0 3px #4a1a78,0 0 10px #4a1a78;font-size:30px}
+.unit.raging .fig::before{content:'';position:absolute;inset:6% -6% -4%;border-radius:50%;background:radial-gradient(#ff5a2ca0,#ff3a2c40 50%,#ff3a2c00 70%);animation:pick .5s ease-in-out infinite alternate}
+[data-scene=swamp] #motes i{background:radial-gradient(#fff 20%,#d8ff6a 45%,#d8ff6a00 74%);width:10px;height:10px}[data-scene=cave] #motes i{background:radial-gradient(#fff 25%,#8ae8ff 45%,#8ae8ff00 72%)}[data-scene=peak] #motes i{background:radial-gradient(#fff0a0 25%,#ff6a2c 50%,#ff6a2c00 74%);width:9px;height:9px}
+#turns.route{align-items:center;gap:0}#turns.route li{width:34px;height:34px;background:#2b1c52;opacity:1}#turns.route li+li{margin-left:13px;overflow:visible}#turns.route li+li::before{content:'';position:absolute;transform:translate(-15px,14px);width:12px;height:3px;border-radius:9px;background:#ffe9c0b0}#turns.route li svg{border-radius:50%;padding:0}#turns.route .done{background:#3d8a5c;filter:saturate(.55) brightness(.8)}#turns.route .now{background:#ffd9a0;transform:scale(1.18)}#turns.route li:last-child{padding:0;background:#7c1f3c}#allies .aim{background:#2a5a9ce8}
 .unit.down .fig svg{transform:rotate(-84deg) scale(.82);opacity:.65;animation:none;transition:transform .35s ease-in}
 #foes .unit{transition:opacity .5s .35s}#foes .unit.down{opacity:0;pointer-events:none}
 .unit.pick{cursor:pointer}.unit.pick .fig::before{content:'';position:absolute;left:0;right:0;bottom:-9px;height:26px;border:3px solid var(--gold);border-radius:50%;box-shadow:0 0 12px var(--gold),inset 0 0 10px var(--gold);animation:pick .9s ease-in-out infinite alternate}
@@ -106,7 +112,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 [data-phase=camp] #allies{bottom:8%}[data-phase=camp] .unit:nth-child(2),[data-phase=camp] .unit:nth-child(3){margin-bottom:19cqh}
 [data-phase=camp] .fig svg{height:clamp(84px,37cqh,170px)}
 [data-phase=camp] .unit .fig::before{content:'';position:absolute;left:4%;right:4%;bottom:-7px;height:22px;border-radius:50%}[data-phase=camp] .unit.talking .fig::before{background:radial-gradient(#ffe08a,#ffb04a80 50%,#ffb04a00 72%)}
-[data-phase=camp] #ticker{top:calc(52px + env(safe-area-inset-top))}
+[data-phase=camp] #ticker{top:calc(90px + env(safe-area-inset-top))}
 [data-phase=end] .fig svg{height:clamp(90px,34cqh,190px)}[data-phase=end] #allies{bottom:7%}[data-phase=end]:not(.lost) .tag{display:none}
 [data-phase=end]:not(.lost) .fig svg{animation:cheer 1.1s ease-in-out infinite}@keyframes cheer{0%,100%{transform:none}40%{transform:translateY(-12px) scale(.98,1.03)}80%{transform:scale(1.03,.96)}}
 .lost #scene{filter:grayscale(.75) brightness(.55)}
@@ -171,6 +177,7 @@ label{display:block;font-size:14px;color:var(--soft);margin-bottom:4px}
 .mem{margin:0;padding:8px 0 0 18px;border-top:2px solid #ffffff1c;font-size:14px;line-height:1.45;color:var(--soft)}
 .gem{color:var(--ink);list-style:'♥ '}.gem::marker{color:#ff6f91}
 .plot{position:relative;min-height:58px;margin:0 0 8px;padding:8px 10px 8px 66px;border-radius:14px;background:#3a1c48;border:2px solid var(--out);line-height:1.4}.plot .face{position:absolute;left:8px;top:7px;width:48px;height:48px;border-radius:12px;background:#d98a8a}
+.trait{display:block;margin-top:4px;font-size:13.5px;color:#ffd98a;line-height:1.35}
 #plots h3{margin:0 0 7px;font:400 18px/1.2 var(--big)}.by{font-size:12.5px;padding:1px 8px;border-radius:99px;background:#170d30;color:var(--soft)}
 #logbox{padding:10px 12px;overflow:hidden}#logbox summary{display:none}#log{height:100%;margin:0;padding-left:30px;overflow:auto;font-size:14.5px;color:#e4d8f4}
 /* 탭 */
@@ -193,7 +200,7 @@ textarea{width:100%;font:16px/1.4 ui-monospace,monospace;padding:8px 12px;border
 @media(max-height:660px){
 #play h2{display:none}[data-phase=end] #play h2{display:flex}.skill{min-height:84px;padding:4px 1px 5px}.skill .art{width:38px;height:38px}.skill .ico{width:32px;height:32px}.skill .face{width:38px;height:38px}.cd{line-height:38px}.skill strong{margin-top:3px;font-size:14.5px}.skill small{font-size:11.500px}
 .keys{margin-bottom:7px}.chips{margin-top:6px}.tag b{font-size:13px}.hpbar{height:14px}.hp{font-size:11px;line-height:11px}
-#turns{display:none}#ticker,[data-phase=camp] #ticker{top:11px;left:10px;right:62px;transform:none;width:auto;max-width:none;font-size:14px;padding:3px 10px}body:has(#ticker:not(:empty)) #place{visibility:hidden}.aim{padding:1px 4px 1px 6px}#foes .aim svg+span{position:absolute;clip-path:inset(50%)}#tabs button{min-height:44px}
+#turns:not(.route){display:none}#turns.route{top:38px}#turns.route li{width:28px;height:28px}#ticker,[data-phase=camp] #ticker{top:11px;left:10px;right:62px;transform:none;width:auto;max-width:none;font-size:14px;padding:3px 10px}body:has(#ticker:not(:empty)) #place{visibility:hidden}.aim{padding:1px 4px 1px 6px}#foes .aim svg+span{position:absolute;clip-path:inset(50%)}#tabs button{min-height:44px}
 [data-phase=title] .lead{font-size:15px;margin-bottom:8px}[data-phase=title] h1{top:40px;font-size:66px}[data-phase=title] #allies{bottom:35%}[data-phase=title] .unit{width:44%}[data-phase=title] .kai{left:27%;width:48%}[data-phase=title] .born{width:46%}[data-phase=title] .sera{left:24%;width:44%}[data-phase=title] .rina{left:3%}
 [data-phase=title] #play:has(#resume) .lead{display:none}body[data-phase=title]:has(#resume) #allies{bottom:38%}[data-phase=title] #desk{padding-top:40px}.k-foe strong{font-size:13px}
 }

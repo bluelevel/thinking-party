@@ -61,10 +61,11 @@ ${memo(u)}`;
   };
   function battlePrompt(s, id) {
     const u = get(s, id), pct = x => Math.round(x.hp / x.max * 100);
-    const state = x => x.hp <= 0 ? '쓰러짐' : `HP ${x.hp}/${x.max}${pct(x) < 35 ? ' (위험)' : ''}`;
+    const state = x => x.hp <= 0 ? '쓰러짐' : `HP ${x.hp}/${x.max}${pct(x) < 35 ? ' (위험)' : ''}${x.poison ? ' (독에 걸림, 치유하면 풀림)' : ''}`;
+    const trait = f => [f.armor && '몸이 단단해 칼과 도끼는 절반만 통하고 마법은 잘 통함', f.fiery && '불에 강하고 얼음에 약함', f.poison && '맞으면 독에 걸림', f.drain && '물어서 피를 빨아 회복함', f.raging && '분노해서 더 세짐'].filter(Boolean).map(t => `, ${t}`).join('');
     const foe = f => {
       const t = !f.intent.sweep && R.realTarget(s, f);
-      return `- ${f.name}: HP ${f.hp}/${f.max}, ` + (f.frozen ? '얼어붙어 못 움직임' : t ? `${t.id === id ? '너' : josa(t.name, '을를')}${t.id === id ? '를' : ''} 노리는 중` : '전체 공격 준비 중');
+      return `- ${f.name}: HP ${f.hp}/${f.max}, ` + (f.frozen ? '얼어붙어 못 움직임' : t ? `${t.id === id ? '너' : josa(t.name, '을를')}${t.id === id ? '를' : ''} 노리는 중` : f.breath ? '모두에게 불숨을 뿜으려는 중' : '전체 공격 준비 중') + trait(f);
     };
     return `${minds(u)}
 
@@ -169,7 +170,7 @@ JSON으로 답하라: thought(남에게 말하지 않는 솔직한 속마음, �
     light: ['에잇! ...어, 맞았다? 저 맞혔어요!', '미안해요! 근데 제 친구들 괴롭히면 안 돼요!', '저, 저도 한다면 한다고요!'],
     axe: ['으랏차! 어디 한번 버텨 보시지!', '하! 간지럽지도 않냐?', '내 도끼가 배고프시단다!'],
     crush: ['이건 좀 아플 거다, 으라차차!', '허리 나가도 책임 못 진다! 으랏차!'],
-    taunt: ['야, 이 털북숭이들아! 나랑 놀자고!', '내 뒤로 숨어! 여긴 안 뚫린다!'],
+    taunt: ['야, 이 털북숭이들아! 나랑 놀자고!', '이봐, 못난이! 상대는 이쪽이다!', '내 뒤로 숨어! 여긴 안 뚫린다!'],
     duo: ['꼬맹이, 박자 맞춰! 하나, 둘, 으랏차!', '우리 꼬맹이 빛 좀 빌리자고!'],
     fire: ['하아... 귀찮으니까 그냥 타 줄래?', '어머, 추워 보이길래.', '우리 애들 건드린 값이야. ...방금 건 못 들은 걸로 해.'],
     bolt: ['줄 서 봐. 한 번에 끝내 줄게.', '하나씩 상대하기 귀찮거든.'],
@@ -187,7 +188,8 @@ JSON으로 답하라: thought(남에게 말하지 않는 솔직한 속마음, �
     const u = get(s, id), acts = legal(s, id), o = readOrder(s, id);
     const has = (k, t) => acts.find(a => a.skill === k && (!t || a.target === t));
     const hurtAlly = live(s.party).sort((a, b) => a.hp / a.max - b.hp / b.max)[0], ratio = hurtAlly.hp / hurtAlly.max;
-    const weak = o.foe || live(s.foes).sort((a, b) => a.hp - b.hp)[0];
+    const mainly = { rina: 'light', born: 'axe', sera: 'fire' }[id];
+    const weak = o.foe || live(s.foes).sort((a, b) => a.hp / R.effect(mainly, a) - b.hp / R.effect(mainly, b))[0]; // 잘 통하는 적부터
     const strong = live(s.foes).filter(f => !f.frozen).sort((a, b) => b.atk - a.atk)[0];
     const aimed = live(s.foes).filter(f => !f.intent.sweep && !f.frozen);
     let a, thought;
@@ -196,6 +198,8 @@ JSON으로 답하라: thought(남에게 말하지 않는 솔직한 속마음, �
       const need = o.hit ? 0.4 : o.heal ? 0.9 : 0.6;
       if (live(s.party).filter(p => p.hp / p.max < 0.65).length >= 3) go(has('healall'), '다들 다쳤어. 한꺼번에 치료해야 해.');
       if (ratio < need) go(has('heal', hurtAlly.id), `${hurtAlly.id === id ? '내' : hurtAlly.name + '의'} 상처가 제일 깊어.`);
+      const sick = live(s.party).filter(p => p.poison && p.hp / p.max < 0.85).sort((a, b) => a.hp - b.hp)[0];
+      if (sick) go(has('heal', sick.id), '독이 퍼지기 전에 풀어 줘야 해.');
       if (ratio < 0.4) go(has('healall'), '지금 쓸 수 있는 건 이것뿐이야.');
       if (u.mp < 12 || o.guard) go(has('guard'), '지금은 힘을 모아 두자.');
       go(has('light', weak.id));
@@ -209,11 +213,13 @@ JSON으로 답하라: thought(남에게 말하지 않는 솔직한 속마음, �
     } else {
       if (live(s.foes).length >= 3 && !o.foe) go(has('bolt'), '셋이 모여 있어. 한 번에 치는 게 이득이야.');
       if ((ratio < 0.4 || o.guard) && strong) go(has('freeze', strong.id), '저러다 정말 다치겠어. ...내가 막아야지.');
+      const cold = live(s.foes).filter(f => f.fiery && !f.frozen).sort((a, b) => b.atk - a.atk)[0];
+      if (cold && !o.foe) go(has('freeze', cold.id), '불덩이한테는 얼음이 약이지.');
       go(has('fire', weak.id));
       if (u.mp < 8 && s.round % 2) go(has('guard'), '마력을 모아야 해.');
       go(has('spark', weak.id));
     }
-    const l = LINES[a.skill];
+    const furry = live(s.foes).some(f => f.kind === 'wolf'), l = Array.isArray(LINES[a.skill]) ? LINES[a.skill].filter(x => furry || !/털북숭이/.test(x)) : LINES[a.skill];
     return { action: a.id, label: a.label, thought: thought || '약해진 적부터 정리하자.', line: pick(Array.isArray(l) ? l : l[id]), refuse: false, by: 'rule', ms: 0 };
   }
 
@@ -239,13 +245,25 @@ JSON으로 답하라: thought(남에게 말하지 않는 솔직한 속마음, �
     shaman: '고블린 주술사. 교활하다. 치료하거나 마법을 쓰는 귀찮은 상대를 먼저 없애려 한다.',
     troll: '이끼 트롤. 단순하고 성질이 급하다. 가장 아프게 때린 상대나 도발한 상대에게 분노한다.',
     goblin: '고블린 척후병. 비겁하다. 약하거나 만만한 상대를 노리고 강한 상대는 피한다.',
+    toad: '늪 두꺼비. 느긋한 먹보다. 맛있어 보이거나 자기를 귀찮게 한 상대를 삼키려 한다.',
+    mush1: '독버섯. 조용히 약해진 상대에게 독을 뿌린다.',
+    mush2: '점박이버섯. 심술궂다. 독을 풀어 주는 치유사를 싫어한다.',
+    bat1: '흡혈 박쥐. 다친 상대의 피 냄새에 끌린다.',
+    bat2: '찢긴날개 박쥐. 밝은 빛을 싫어해 치유사와 마법사를 노린다.',
+    golem: '수정 골렘. 동굴을 지키라는 오래된 명령만 따른다. 자기를 가장 많이 깨뜨린 상대를 침입자로 여긴다.',
+    ember: '불씨 정령. 장난꾸러기다. 얼음 마법이나 치유를 쓰는 상대를 방해한다.',
+    dragon: '재의 용. 오만하고 오래 살았다. 자기를 가장 아프게 한 상대를 벌하고, 귀찮으면 모두 태워 버린다.',
   };
   const FOE_TALK = {
     shaman: ['낄낄 웃으며 약 올리는 말투, 말끝을 "~까나?", "~지롱"처럼 늘인다', ['낄낄! 약손 언니부터 재워 줄까나~?', '킥킥, 주문 외울 틈은 안 줄 거지롱!', '어디 보자~ 누가 제일 맛있게 울까나?', '낄낄, 지팡이 떨어뜨리겠다~?']],
     troll: ['서툴고 짧은 말, 자기를 "트롤"이라고 부른다', ['너, 트롤 때렸다. 트롤, 많이 화났다!', '시끄러운 놈. 트롤, 납작하게 만든다!', '트롤 다리다! 작은 것들, 못 지나간다!', '아프다! 너, 혼난다!']],
     goblin: ['비겁하게 깐족거리는 말투, "헤헷", "~라구"를 쓴다', ['헤헷, 센 놈은 싫고~ 너! 너로 정했다!', '약한 놈부터 치는 게 똑똑한 거라구!', '히히, 등 뒤가 텅 비었네~', '나 말고 저 트롤한테 덤비라구!']],
+    toad: ['느릿느릿하고 배고픈 말투, "개굴"을 섞는다', ['개굴... 너, 한입 거리다.', '배고프다, 개굴. 가만히 있어라~', '꿀꺽... 아니, 아직 안 삼켰다, 개굴.', '늪에 온 건 다 내 밥이다, 개굴!']],
+    golem: ['감정 없이 끊어지는 말투, 오래된 경비병처럼 말한다', ['침입자. 확인.', '명령. 지킨다. 부순다.', '금. 갔다. 너. 제거한다.', '빛. 꺼라. 돌아가라.']],
+    ember: ['촐싹대는 꼬마 말투, "화르륵"을 섞는다', ['화르륵! 앗 뜨거, 네가!', '헤헤, 얼음은 반칙이야!', '불장난하자, 불장난!', '용님이 보고 계신다, 화르륵!']],
+    dragon: ['오만하고 느긋한 옛 말투, "~느냐", "~로다"를 쓴다', ['하찮은 것이 감히 내 비늘에 흠을 내느냐.', '재가 될 이름 따위 묻지 않겠다.', '백 년 만에 재미있는 불쏘시개로다.', '그 떨리는 손으로 나를 겨누느냐?']],
   };
-  const GRUNT = { wolf1: ['크르르...', '킁, 킁... 크릉!'], wolf2: ['그르르릉!', '카앙!'], ...Object.fromEntries(Object.entries(FOE_TALK).map(([k, v]) => [k, v[1]])) };
+  const GRUNT = { wolf1: ['크르르...', '킁, 킁... 크릉!'], wolf2: ['그르르릉!', '카앙!'], mush1: ['푸슈슉!', '포포포...'], mush2: ['푸쉬익!', '보글보글...'], bat1: ['끼이익!', '파닥파닥!'], bat2: ['끼끼끽!', '키이이!'], ...Object.fromEntries(Object.entries(FOE_TALK).map(([k, v]) => [k, v[1]])) };
   const SWEEP = '전체 공격';
   function foePrompt(s) {
     const foes = live(s.foes), top = f => Object.entries(f.hurtBy || {}).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, n]) => `${names[k]}에게 ${n}`).join(', ');
@@ -256,17 +274,17 @@ JSON으로 답하라: thought(남에게 말하지 않는 솔직한 속마음, �
 ${foes.filter(f => FOE_TALK[f.id]).map(f => `[${f.name}의 말투] ${FOE_TALK[f.id][0]}. 본보기(베끼지 않는다): ${sample(FOE_TALK[f.id][1], 2).join(' / ')}`).join('\n')}
 
 각자 자기 성격과 지금 상황에 맞게 이번에 누구를 칠지 정하라. 서로 다른 이유로 움직인다.
-JSON으로 답하라. 적마다 thought(왜 그 상대인지 속마음, 열 단어 이내의 짧은 한 문장), target(상대 이름${foes.some(R.canSweep) ? ` 또는 "${SWEEP}"` : ''}), line(늑대는 빼고, 공격하며 그 상대에게 자기 말투로 외치는 짧은 한마디)`;
+JSON으로 답하라. 적마다 thought(왜 그 상대인지 속마음, 열 단어 이내의 짧은 한 문장), target(상대 이름${foes.some(R.canSweep) ? ` 또는 "${SWEEP}"` : ''}), line(말투가 적힌 적만, 공격하며 그 상대에게 자기 말투로 외치는 짧은 한마디)`;
   }
   const PLOT = '너는 판타지 게임에서 적 무리를 맡는다. 각 적의 성격대로 생각하고 한국어로만 답한다. 숫자나 게임 용어를 말하지 않는다.';
   // 이번 라운드의 작전. 규칙이 정한 기본 작전이 이미 있으므로, AI가 실패하면 그대로 둔다.
   async function plot(s) {
     const foes = live(s.foes), base = {}, t0 = Date.now();
-    for (const f of foes) base[f.id] = { thought: f.intent.sweep ? '한꺼번에 쓸어버린다.' : `${josa(names[f.intent.target], '을를')} 노린다.`, line: pick(GRUNT[f.id]), by: 'rule' };
+    for (const f of foes) base[f.id] = { thought: f.intent.sweep ? f.breath ? '모조리 태워 버린다.' : '한꺼번에 쓸어버린다.' : `${josa(names[f.intent.target], '을를')} 노린다.`, line: pick(GRUNT[f.id]), by: 'rule' };
     if (!link.live) return base;
     try {
       const j = await ask(null, foePrompt(s), obj(Object.fromEntries(foes.map(f => [f.id, obj({ thought: str(80),
-        target: { type: 'string', enum: [...live(s.party).map(p => p.name), ...(R.canSweep(f) ? [SWEEP] : [])] }, ...(f.kind === 'wolf' ? {} : { line: str(30) }) })]))), 45000, PLOT, 420);
+        target: { type: 'string', enum: [...live(s.party).map(p => p.name), ...(R.canSweep(f) ? [SWEEP] : [])] }, ...(FOE_TALK[f.id] ? { line: str(30) } : {}) })]))), 45000, PLOT, 420);
       const plan = {};
       for (const f of foes) { const p = j[f.id] || {}; plan[f.id] = p.target === SWEEP ? { sweep: true } : { target: Object.keys(names).find(k => names[k] === p.target) }; }
       const ok = R.setPlan(s, plan), ms = Date.now() - t0;
@@ -276,17 +294,24 @@ JSON으로 답하라. 적마다 thought(왜 그 상대인지 속마음, 열 단�
   }
 
   // ---- 모닥불 ----
+  // AI가 없을 때 다음 길을 두고 하는 말. 없는 길에서는 추억을 꺼낸다.
+  const AHEAD = {
+    bridge: { rina: '내일은 트롤이 있는 다리래요. 트롤도... 다리가 좋아서 지키는 걸까요?', born: '트롤이라. 덩치만 큰 녀석이다. 넌 내 뒤만 잘 따라와.', sera: '트롤은 머리가 나빠. 문제는 우리 쪽에도 그런 사람이 있다는 거지. ...농담이야.' },
+    peak: { rina: '저 산꼭대기가 빨개요... 무서운데, 다 같이 가면 갈 수 있어요. 그렇죠?', born: '용이라니, 크흠. 이거 끝나면 술은 네가 사는 거다. 그러니까 다 살아서 와.', sera: '용은 불에 강해. 내 불꽃은 별로 소용없을 거야. ...얼음을 아껴 둘게. 너희 때문은 아니고.' },
+  };
   async function campLine(s, id, ending) {
     const u = get(s, id), { treasures } = R.memories(u);
     const news = treasures.filter(m => !m.core), from = news.length ? news : treasures;
     const memory = pick(from.slice(0, 3)), last = memory.soft && u.rel[memory.about] >= 60 ? memory.soft : memory.t; // 소중한 추억에서 하나를 꺼낸다
     if (link.live) try {
-      const j = await ask(id, `${minds(u)}\n\n${ending ? '마지막 전투에서 이겼고 여행이 끝났다.' : '방금 전투가 끝나고 모두 모닥불 앞에 앉았다. 내일은 무너진 다리를 지키는 트롤과 싸워야 한다.'}
+      const j = await ask(id, `${minds(u)}\n\n${ending ? '재의 용을 물리쳤고 여행이 끝났다. 되찾은 다리를 건너 집으로 돌아가는 아침이다.' : `방금 ${R.STAGES[s.stage].name}에서 전투가 끝나고 모두 모닥불 앞에 앉았다. ${(R.STAGES[s.stage + 1] || {}).ahead || ''}`}
 ${voice(u)}지금 문득 이 추억이 떠올랐다: "${last}"
 이 일에 대해 지금 어떤 마음인지 카이나 그 동료에게 말을 건네라. 겪은 일을 사실과 다르게 바꾸지 않는다.
 JSON으로 답하라: line(대사 한두 문장, 쉰 자 안팎으로 짧게)`, obj({ line: str(150) }));
       return { line: spoke(id, clean(j.line)), by: 'ai' };
     } catch { /* 아래 기본 대사 */ }
+    const about = !ending && AHEAD[(R.STAGES[s.stage + 1] || {}).key]; // 다음 길 이야기와 추억 이야기를 번갈아 한다
+    if (about) return { line: about[id], by: 'rule' };
     const wrap = { rina: `있잖아요... ${last}는 거, 저 자꾸 생각나요. 헤헤, 이상하죠?`, born: `크흠, 거 뭐냐. ${last}는 거 말이다. 자꾸 마음에 걸리더라고. ...밥은 먹었냐?`, sera: `하아... ${last}는 거, 자꾸 생각나네. ...뭐, 뭘 봐? 그냥 그렇다고.` };
     return { line: wrap[id], by: 'rule' };
   }

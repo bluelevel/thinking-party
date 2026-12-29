@@ -6,12 +6,15 @@
 - 폰에 설치: 갤럭시는 크롬 메뉴 → 홈 화면에 추가, 아이폰은 사파리 공유 → 홈 화면에 추가
 - 주소로 여는 버전은 Firebase AI Logic으로 Gemini를 쓴다. 연결이 안 되거나 무료 사용량을 넘기면 저장된 기본 행동으로 움직인다
 
+## 여행길
+어스름 숲길 → 반딧불 늪(독) → 무너진 다리 → 수정 동굴(단단한 골렘) → 재의 봉우리(용). 전투 사이마다 모닥불에서 쉬고 대화한다.
+
 ## 구조
 빌드 없는 HTML/CSS/JS. 저장소 최상위가 그대로 게임이다.
 
 - `rules.js` 규칙, `ai.js` 성격과 AI 연결, `ui.js` 화면, `fx.js` 동작과 효과음, `save.js` 저장
 - `gemini.js` 폰 버전 AI 설정 (모두 공개값), `vendor/firebase/` Firebase JS SDK 13.5.1 (Apache-2.0)
-- `sprites.js` 캐릭터와 아이콘, `scenery.js` 배경 네 장면 (모두 코드로 그린 SVG)
+- `sprites.js` 캐릭터와 아이콘, `scenery.js` 배경 일곱 장면 (모두 코드로 그린 SVG)
 - `sw.js`, `manifest.webmanifest`, `icons/` 설치와 오프라인
 - `pc/` (더 이상 만들지 않음) 내장 AI(llama.cpp + Qwen3 4B)로 하는 Windows용 실행 파일. `pc/build.sh`가 게임과 묶어 zip을 만든다
 
