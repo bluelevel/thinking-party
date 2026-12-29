@@ -75,17 +75,37 @@ window.FX = (() => {
   }
   const ring = (e, cls) => { if (calm) return; const c = spot(e); anim(piece('ring ' + cls, c.x, c.y, c.w * 1.1), [{ transform: 'translate(-50%,-50%) scale(.3)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(1.25)', opacity: 0 }], 520, { fill: 'forwards' }); };
   fx.shake = px => anim(document.getElementById('world'), [0, -px, px, -px * .6, px * .5, 0].map((v, i) => ({ transform: `translate(${v}px,${i % 2 ? px * .4 : 0}px)` })), 280);
-  function slash(e, wide) { if (calm) return; const c = spot(e), n = piece('cut', c.x, c.y, c.w * (wide ? 1.5 : 1.1)); anim(n, [{ transform: 'translate(-50%,-50%) rotate(-50deg) scaleX(.1)', opacity: 1 }, { transform: 'translate(-50%,-50%) rotate(-38deg) scaleX(1)', opacity: 1, offset: .45 }, { transform: 'translate(-50%,-50%) rotate(-34deg) scaleX(1.1)', opacity: 0 }], 300, { fill: 'forwards' }); }
+  // ---- 그림 효과: 한 번 나타났다 사라지는 SVG 조각 ----
+  const HOLD = { fill: 'forwards' }, MID = 'translate(-50%,-50%) ';
+  function decal(html, x, y, size, frames, ms, opt) { if (calm) return; const n = piece('', x, y, size); n.innerHTML = html; anim(n, frames.map(f => ({ ...f, transform: MID + (f.transform || '') })), ms, { ...HOLD, ...opt }); return n; }
+  const star = (n, r, k) => Array.from({ length: n * 2 }, (_, i) => { const q = i % 2 ? r * k : r * (i % 4 ? .78 : 1), a = i * Math.PI / n; return `${(50 + Math.sin(a) * q).toFixed(1)},${(50 - Math.cos(a) * q).toFixed(1)}`; }).join(' ');
+  const ARC = c => `<svg viewBox="0 0 100 100"><path d="M6 78Q14 14 92 6Q52 26 34 52Q22 70 6 78Z" fill="${c}"/><path d="M10 72Q22 22 86 10Q48 30 30 52Q20 66 10 72Z" fill="#fff"/></svg>`;
+  const HIT = (c, d) => `<svg viewBox="0 0 100 100"><polygon points="${star(9, 50, .5)}" fill="${c}"/><polygon points="${star(9, 34, .5)}" fill="${d}"/><circle cx="50" cy="50" r="11" fill="#fff"/></svg>`;
+  const CIRCLE = c => `<svg viewBox="0 0 100 100" fill="none" stroke="${c}"><circle cx="50" cy="50" r="47" stroke-width="3"/><circle cx="50" cy="50" r="39" stroke-width="1.500"/><path d="M50 11L84 70H16ZM50 89L16 30H84Z" stroke-width="2"/><circle cx="50" cy="50" r="13" stroke-width="2.500"/><circle cx="50" cy="50" r="43" stroke-width="4" stroke-dasharray="2 7"/></svg>`;
+  const CRYSTAL = '<svg viewBox="0 0 100 100" stroke="#2a4a8a" stroke-width="2" stroke-linejoin="round"><path d="M50 2L66 34L60 96H40L34 34Z" fill="#c8f4ff"/><path d="M22 30L36 52L38 96H20L10 56Z" fill="#8fdcff"/><path d="M78 30L90 56L80 96H62L64 52Z" fill="#6fc4f4"/><path d="M50 2L66 34L50 42ZM22 30L36 52L24 58Z" fill="#fff" stroke="none"/></svg>';
+  const CRACK = '<svg viewBox="0 0 100 100"><path d="M50 46L78 30 72 44 98 48 74 54 88 72 60 60 52 84 44 60 14 74 28 54 2 46 30 44 20 26Z" fill="#1c0f34" opacity=".7"/></svg>';
+  function flash(color, o = .5, ms = 260) { if (calm) return; const n = document.createElement('i'); n.className = 'flash'; n.style.background = color; layer.append(n); anim(n, [{ opacity: o }, { opacity: 0 }], ms, HOLD); setTimeout(() => n.remove(), 700); }
+  function zoom(e, k = 1.07, ms = 420) { const c = spot(e), w = document.getElementById('world'); w.style.transformOrigin = `${c.x}px ${c.y}px`; anim(w, [{ transform: 'scale(1)' }, { transform: `scale(${k})`, offset: .25 }, { transform: 'scale(1)' }], ms); }
+  function circle(e, c) { const p = spot(e), y = p.y + p.w * .42; decal(CIRCLE(c), p.x, y, p.w * 1.25, [{ transform: 'scaleY(.34) rotate(0deg) scale(.2)', opacity: 0 }, { transform: 'scaleY(.34) rotate(70deg) scale(1)', opacity: 1, offset: .3 }, { transform: 'scaleY(.34) rotate(150deg) scale(1)', opacity: 1, offset: .75 }, { transform: 'scaleY(.34) rotate(190deg) scale(1.25)', opacity: 0 }], 900, { easing: 'linear' }); }
+  function pillar(e) { if (calm) return; const c = spot(e), n = piece('pillar', c.x, c.y - c.w * .1, 10); n.style.width = c.w * .82 + 'px'; n.style.height = c.w * 1.7 + 'px'; anim(n, [{ transform: MID + 'scale(.2,1)', opacity: 0 }, { transform: MID + 'scale(1,1)', opacity: .9, offset: .25 }, { transform: MID + 'scale(.9,1)', opacity: .7, offset: .6 }, { transform: MID + 'scale(.1,1.05)', opacity: 0 }], 760, HOLD); }
+  function blast(e) { if (calm) return; const c = spot(e); anim(piece('blast', c.x, c.y, c.w * 1.5), [{ transform: MID + 'scale(.2)', opacity: 1 }, { transform: MID + 'scale(1)', opacity: 1, offset: .4 }, { transform: MID + 'scale(1.25)', opacity: 0 }], 460, HOLD); }
+  function slash(e, wide, c = wide ? '#ff9a3c' : '#7cc8ff') {
+    const p = spot(e), z = p.w * (wide ? 1.5 : 1.15), flip = e.closest('#foes') ? '' : 'scaleX(-1) ';
+    decal(ARC(c), p.x, p.y, z, [{ transform: flip + 'rotate(-60deg) scale(.5)', opacity: .4 }, { transform: flip + 'rotate(8deg) scale(1)', opacity: 1, offset: .4 }, { transform: flip + 'rotate(26deg) scale(1.08)', opacity: 0 }], wide ? 380 : 300);
+    decal(HIT(c, '#fff0b0'), p.x, p.y, z * .8, [{ transform: 'scale(.2) rotate(0deg)', opacity: 0 }, { transform: 'scale(.3)', opacity: 1, offset: .3 }, { transform: 'scale(1) rotate(14deg)', opacity: 1, offset: .6 }, { transform: 'scale(1.1) rotate(18deg)', opacity: 0 }], wide ? 420 : 320);
+  }
+  function crack(e) { const p = spot(e); decal(CRACK, p.x, p.y + p.w * .45, p.w * 1.5, [{ transform: 'scaleY(.34) scale(.3)', opacity: 1 }, { transform: 'scaleY(.34) scale(1)', opacity: 1, offset: .15 }, { transform: 'scaleY(.34) scale(1)', opacity: .9, offset: .6 }, { transform: 'scaleY(.34) scale(1)', opacity: 0 }], 900); }
   async function shoot(from, to, cls, size, ms) {
     if (calm) return; const a = spot(from), b = spot(to), p = piece(cls, a.x, a.y, size), dx = b.x - a.x, dy = b.y - a.y;
+    for (let i = 1; i < 6; i++) setTimeout(() => { const t = i / 6, q = piece(cls, a.x + dx * t, a.y + dy * t - 34 * Math.sin(t * 3.14), size * .7); anim(q, [{ transform: MID + 'scale(1)', opacity: .75 }, { transform: MID + 'scale(.1)', opacity: 0 }], 300, HOLD); }, ms * i / 6 / fx.speed);
     anim(p, [{ transform: 'translate(-50%,-50%) scale(.4)' }, { transform: `translate(calc(-50% + ${dx / 2}px),calc(-50% + ${dy / 2 - 34}px)) scale(1)` }, { transform: `translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) scale(1.1)` }], ms, { easing: 'linear', fill: 'forwards' });
     await wait(ms); p.remove();
   }
   function strike(e) { // 번개 줄기
     if (calm) return; const c = spot(e), n = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); let y = 0, d = `M${c.x} 0`;
     while (y < c.y) { y += 24; d += `L${c.x + (Math.random() - .5) * 46} ${Math.min(y, c.y)}`; }
-    n.setAttribute('class', 'zap'); n.innerHTML = `<path d="${d}" stroke="#7cc4ff" stroke-width="9"/><path d="${d}" stroke="#fff" stroke-width="3"/>`;
-    layer.append(n); setTimeout(() => n.remove(), 240 / fx.speed);
+    n.setAttribute('class', 'zap'); n.innerHTML = `<path d="${d}" stroke="#8a5cf0" stroke-width="15" opacity=".5"/><path d="${d}" stroke="#a8c8ff" stroke-width="9"/><path d="${d}" stroke="#fff" stroke-width="4"/>`;
+    layer.append(n); anim(n, [{ opacity: 1 }, { opacity: .2, offset: .3 }, { opacity: 1, offset: .45 }, { opacity: 0 }], 380, HOLD); setTimeout(() => n.remove(), 380 / fx.speed);
   }
   const arm = (e, frames, ms) => anim(e.querySelector('.arm'), frames.map(d => ({ transform: `rotate(${d}deg)` })), ms);
 
@@ -104,7 +124,7 @@ window.FX = (() => {
     await wait(310); s.getAnimations().forEach(x => { if (!(x instanceof CSSAnimation)) x.cancel(); }); back?.cancel(); from.style.zIndex = '';
   }
   async function cast(from) {
-    fx.sound('cast'); ring(from, 'mp'); arm(from, [0, -38, -30, 0], 620);
+    fx.sound('cast'); circle(from, { rina: '#8ffbd0', sera: '#d0a8ff', kai: '#9fd8ff' }[from.dataset.id] || '#ff9ad0'); arm(from, [0, -38, -30, 0], 620);
     anim(pic(from), [{ transform: 'none' }, { transform: 'translateY(-12px)' }, { transform: 'none' }], 480); await wait(300);
   }
   // skill 하나를 보여 준다. to = 대상 요소들
@@ -112,16 +132,16 @@ window.FX = (() => {
     const first = to[0] || from;
     switch (skill) {
       case 'slash': case 'axe': return melee(from, first, false, () => { slash(first); impact(); });
-      case 'smash': case 'crush': return melee(from, first, true, () => { slash(first, true); burst(first, 'dust', 9, 15); fx.shake(9); impact(); });
-      case 'duo': fx.sound('duo'); ring(from, 'gold'); await wait(350); return melee(from, first, true, () => { slash(first, true); burst(first, 'gold', 18, 16); fx.shake(12); impact(); });
-      case 'bite': fx.sound('growl'); return melee(from, first, from.classList.contains('troll'), () => { slash(first); if (from.classList.contains('troll')) fx.shake(9); impact(); });
-      case 'sweep': fx.sound('taunt'); await anim(pic(from), [{ transform: 'none' }, { transform: 'translateY(-42px)' }, { transform: 'none' }], 460, { easing: 'ease-in-out' })?.finished; to.forEach(t => burst(t, 'dust', 7, 16)); fx.shake(13); impact(); return wait(250);
-      case 'fire': await cast(from); await shoot(from, first, 'flame', 44, 330); fx.sound('fire'); burst(first, 'ember', 16, 18, 26); fx.shake(6); impact(); return wait(200);
-      case 'spark': await cast(from); await shoot(from, first, 'orb', 22, 260); burst(first, 'orb', 8); impact(); return wait(150);
-      case 'light': await cast(from); await shoot(from, first, 'glow', 26, 230); fx.sound('light'); burst(first, 'glow', 9); impact(); return wait(150);
-      case 'freeze': await cast(from); await shoot(from, first, 'ice', 28, 280); fx.sound('ice'); burst(first, 'ice', 14, 16); impact(); return wait(200);
-      case 'bolt': await cast(from); fx.sound('bolt'); to.forEach(strike); fx.shake(7); to.forEach(t => burst(t, 'orb', 8)); impact(); return wait(250);
-      case 'heal': case 'healall': case 'potion': await cast(from); fx.sound('heal'); to.forEach(t => { ring(t, 'hp'); burst(t, 'leaf', 10, 11, 44); }); impact(); return wait(250);
+      case 'smash': case 'crush': return melee(from, first, true, () => { slash(first, true); crack(first); burst(first, 'dust', 9, 15); flash('#ffe0a0', .4); zoom(first); fx.shake(9); impact(); });
+      case 'duo': fx.sound('duo'); { const mate = document.querySelector('.unit.rina'); for (const u of [from, mate]) if (u) { circle(u, '#ffd76a'); pillar(u); } } await wait(620); return melee(from, first, true, () => { slash(first, true, '#ffd23c'); crack(first); pillar(first); burst(first, 'gold', 18, 16); flash('#fff3b0', .5, 420); zoom(first, 1.12, 600); fx.shake(12); impact(); });
+      case 'bite': fx.sound('growl'); return melee(from, first, from.classList.contains('troll'), () => { slash(first, false, '#ff5a5a'); if (from.classList.contains('troll')) fx.shake(9); impact(); });
+      case 'sweep': fx.sound('taunt'); await anim(pic(from), [{ transform: 'none' }, { transform: 'translateY(-42px)' }, { transform: 'none' }], 460, { easing: 'ease-in-out' })?.finished; to.forEach(t => { crack(t); burst(t, 'dust', 7, 16); }); flash('#ff7a5a', .35); fx.shake(13); impact(); return wait(250);
+      case 'fire': await cast(from); await shoot(from, first, 'flame', 48, 330); fx.sound('fire'); blast(first); flash('#ff9a4a', .45); zoom(first, 1.05); burst(first, 'ember', 16, 18, 26); fx.shake(6); impact(); return wait(200);
+      case 'spark': await cast(from); await shoot(from, first, 'orb', 26, 260); { const p = spot(first); decal(HIT('#8a5cf0', '#e0ccff'), p.x, p.y, p.w * .8, [{ transform: 'scale(.2)', opacity: 1 }, { transform: 'scale(1)', opacity: 1, offset: .5 }, { transform: 'scale(1.1)', opacity: 0 }], 300); } burst(first, 'orb', 8); impact(); return wait(150);
+      case 'light': await cast(from); await shoot(from, first, 'glow', 30, 230); fx.sound('light'); { const p = spot(first); decal(HIT('#ffcf4a', '#fff6c8'), p.x, p.y, p.w * .85, [{ transform: 'scale(.2)', opacity: 1 }, { transform: 'scale(1) rotate(20deg)', opacity: 1, offset: .5 }, { transform: 'scale(1.1) rotate(30deg)', opacity: 0 }], 320); } burst(first, 'glow', 9); impact(); return wait(150);
+      case 'freeze': await cast(from); await shoot(from, first, 'ice', 28, 280); fx.sound('ice'); { const p = spot(first); decal(CRYSTAL, p.x, p.y, p.w * 1.1, [{ transform: 'translateY(40%) scale(.6,.1)', opacity: 1 }, { transform: 'scale(1.06)', opacity: 1, offset: .3 }, { transform: 'scale(1)', opacity: 1, offset: .75 }, { transform: 'scale(1.1)', opacity: 0 }], 620); } flash('#bfeaff', .4); burst(first, 'ice', 14, 16); impact(); return wait(200);
+      case 'bolt': await cast(from); fx.sound('bolt'); flash('#d8ccff', .45, 340); to.forEach(strike); fx.shake(7); to.forEach(t => burst(t, 'orb', 8)); impact(); return wait(250);
+      case 'heal': case 'healall': case 'potion': await cast(from); fx.sound('heal'); to.forEach(t => { pillar(t); circle(t, '#8ffbd0'); burst(t, 'leaf', 10, 11, 44); }); impact(); return wait(250);
       case 'guard': fx.sound('guard'); ring(from, 'mp'); impact(); return wait(250);
       case 'cover': fx.sound('guard'); anim(pic(from), [{ transform: 'none' }, { transform: `translateX(${(spot(first).x - spot(from).x) * .55}px)` }, { transform: 'none' }], 620); ring(first, 'gold'); impact(); return wait(450);
       case 'taunt': fx.sound('taunt'); ring(from, 'red'); arm(from, [0, -60, 0, -60, 0], 520); anim(pic(from), [{ transform: 'none' }, { transform: 'scale(1.12)' }, { transform: 'none' }], 480); impact(); return wait(400);

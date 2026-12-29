@@ -6,32 +6,29 @@
   if (FAST) FX.speed = 60;
   const wait = FX.wait;
   const MATES = ['rina', 'born', 'sera'];
+  const SHORT = { slash: '기본 공격', smash: '큰 피해', cover: '대신 맞기', potion: 'HP +40', guard: '피해 절반' };
   const TIPS = { slash: '기본 공격', smash: '큰 피해', cover: '동료가 맞을 공격을 대신 받음', potion: 'HP 40 회복', guard: '피해 절반, MP 4 회복' };
   const ORDERS = ['알아서 해', '한 놈만 집중 공격해', '치료를 우선해', '방어하면서 버텨'];
 
   let S, phase = 'title', turn = null, saved = null, view = {}, camp = null, run = 0;
 
   // ---- 배경 ----
-  const tree = (x, y, h, c) => `<path fill="${c}" d="M${x} ${y - h}q${h * .1} ${h * .3} ${h * .24} ${h * .42}l-${h * .1}-${h * .02}q${h * .06} ${h * .22} ${h * .22} ${h * .36}h-${h * .3}V${y}h-${h * .1}v-${h * .24}h-${h * .3}q${h * .16}-${h * .14} ${h * .22}-${h * .36}l-${h * .1} ${h * .02}q${h * .14}-${h * .12} ${h * .22}-${h * .42}z"/>`;
-  const PHONE = matchMedia('(max-width:700px) and (orientation:portrait)');
-  let sceneNow = [false, false];
-  function scene(night, bridge) {
-    sceneNow = [night, bridge]; $('scene').setAttribute('viewBox', PHONE.matches ? innerHeight > 660 ? '330 0 560 620' : '420 90 600 330' : '0 0 1200 420');
-    const c = night ? ['#0b1730', '#27436a', '#1d3350', '#152842', '#0f1f33', '#1c3338', '#12272b'] : ['#4a3a6b', '#ffa06b', '#b55a5c', '#7b3f55', '#4b2d47', '#38504a', '#263b38'];
-    const row = (n, y, h, col, o) => Array.from({ length: n }, (_, i) => tree(o + i * 1250 / n, y + (i * 37 % 14), h + (i * 53 % 50), col)).join('');
-    $('scene').innerHTML = `<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${c[0]}"/><stop offset=".72" stop-color="${c[1]}"/></linearGradient></defs>
-      <rect width="1200" height="420" fill="url(#sky)"/><circle cx="820" cy="${night ? 135 : 190}" r="${night ? 34 : 62}" fill="${night ? '#eef3ff' : '#ffe2a6'}"/>
-      <path d="M0 230q160-90 330-30t330-40 300 30 240-30v260H0z" fill="${c[2]}"/>${row(15, 300, 120, c[3], 10)}${row(9, 325, 190, c[4], -30)}
-      ${bridge ? `<path d="M560 420V285q50-55 100 0v135zM1010 420V270q50-55 100 0v150z" fill="#5d5566"/><path d="M430 262h330l22 26-30 14H430zM960 258h240v44H985l-18-18z" fill="#857b8c"/><path d="M430 262h330l8 9H430zM960 258h240v9H957z" fill="#b5a9b4"/>` : ''}
-      <path d="M0 312q300-26 620-8t580-10v126H0z" fill="${c[5]}"/><path d="M0 372q340-20 700-4t500-8v60H0z" fill="${c[6]}"/>${PHONE.matches ? `<path d="M0 416h1200v220H0z" fill="${c[6]}"/><path d="M0 500q300-34 620-10t580-14v160H0z" fill="#0a1c20" opacity=".35"/>` : ''}`;
+  // 배경 그림은 scenery.js. 떠다니는 빛(반딧불, 불티, 꽃잎)은 장면마다 CSS가 색을 바꾼다
+  function scene(k) {
+    if (document.body.dataset.scene === k) return;
+    document.body.dataset.scene = k; $('scene').innerHTML = Scenery.draw(k);
   }
+  $('motes').innerHTML = Array.from({ length: 16 }, (_, i) => `<i style="left:${(i * 37 + 5) % 100}%;top:${28 + i * 29 % 62}%;animation-delay:${-i * 1.7}s;animation-duration:${7 + i % 5 * 1.6}s;scale:${.6 + i % 4 * .28}"></i>`).join('');
+  $('menu').innerHTML = Sprites.icon('gear');
+  for (const [k, i] of [['play', 'slash'], ['minds', 'heal'], ['foes', 'foes'], ['log', 'log']]) $('tabs').querySelector(`[data-tab=${k}]`).insertAdjacentHTML('afterbegin', Sprites.icon(i));
 
   // ---- 그리기 ----
   const bar = (n, m, cls) => `<span class="bar ${cls || ''}"><i style="width:${n / m * 100}%"></i></span>`;
   const status = u => u.side === 'foe'
     ? (u.hp <= 0 ? '' : u.frozen ? '얼어붙음' : plotting ? '작전 짜는 중' : u.intent.sweep ? '전체 공격 준비' : `${R.realTarget(S, u)?.name || ''} 노림`)
     : [u.taunt && '도발', u.guard && '방어', u.coverBy && '보호받음'].filter(Boolean).join(' ');
-  const unitHtml = u => `<button type="button" class="unit ${u.kind || ''}" data-id="${u.id}" tabindex="-1">${Sprites.svg(u.kind || u.id)}<span class="tag"><b>${u.name}</b><span class="hp"></span>${bar(u.hp, u.max)}${u.mmax ? bar(u.mp, u.mmax, 'mp') : ''}<span class="aim"></span></span></button>`;
+  const unitHtml = u => `<button type="button" class="unit ${u.kind || u.id}" data-id="${u.id}" tabindex="-1"><span class="fig"><i class="shade"></i>${Sprites.svg(u.kind || u.id, u.id)}</span><span class="tag"><b>${u.name}</b><span class="bar hpbar"><s></s><i></i><span class="hp"></span></span>${u.mmax ? bar(u.mp, u.mmax, 'mp') : ''}</span><span class="aim"></span></button>`;
+  const aimHtml = (u, st) => { const t = u.side === 'foe' && !u.frozen && !plotting && u.hp > 0 && phase === 'battle' && !u.intent.sweep && R.realTarget(S, u); return t ? `${Sprites.face(t.id)}<span>노림</span>` : st ? `<span>${st}</span>` : ''; };
   const el = id => document.querySelector(`.unit[data-id="${id}"]`);
   function drawUnits() {
     document.body.dataset.phase = phase; drawPlots();
@@ -42,17 +39,18 @@
       for (const u of list) {
         const e = el(u.id), [hp, mp] = e.querySelectorAll('.bar i'), st = status(u);
         e.classList.toggle('down', u.hp <= 0); e.classList.toggle('frozen', !!u.frozen); e.classList.toggle('low', u.hp > 0 && u.hp / u.max < .3);
-        e.querySelector('.hp').textContent = `${u.hp}/${u.max}`; e.querySelector('.aim').textContent = st || '\u00a0';
-        hp.style.width = u.hp / u.max * 100 + '%'; if (mp) mp.style.width = u.mp / u.mmax * 100 + '%';
+        e.querySelector('.hp').textContent = `${u.hp}/${u.max}`;
+        const aim = e.querySelector('.aim'), want = `${st}|${plotting ? 1 : 0}`; if (aim.dataset.k !== want) { aim.dataset.k = want; aim.innerHTML = aimHtml(u, st); }
+        hp.style.width = e.querySelector('.hpbar s').style.width = u.hp / u.max * 100 + '%'; if (mp) mp.style.width = u.mp / u.mmax * 100 + '%';
         e.setAttribute('aria-label', `${u.name} 체력 ${u.hp}/${u.max} ${st}`);
       }
     }
-    $('place').textContent = phase === 'camp' ? '모닥불' : `${R.STAGES[S.stage].name}, ${S.round}라운드${S.journey > 1 ? `, ${S.journey}번째 여행` : ''}`;
+    $('place').textContent = phase === 'camp' ? '모닥불' : phase === 'end' ? '여행 끝' : `${R.STAGES[S.stage].name}, ${S.round}라운드${S.journey > 1 ? `, ${S.journey}번째 여행` : ''}`;
     drawTurns();
   }
   function drawTurns() { // 행동 순서
     const show = phase === 'battle'; $('turns').hidden = !show; if (!show) return;
-    $('turns').innerHTML = [...S.party, { id: 'foes', name: '적', hp: 1 }].map(u => `<li class="${turn === u.id ? 'now' : ''} ${u.hp <= 0 ? 'out' : ''}">${u.name}</li>`).join('');
+    $('turns').innerHTML = [...S.party, { id: 'foes', name: '적', hp: 1 }].map(u => `<li class="${turn === u.id ? 'now' : ''} ${u.hp <= 0 ? 'out' : ''}" title="${u.name}">${u.id === 'foes' ? Sprites.icon('foes') : Sprites.face(u.id)}<span>${u.name}</span></li>`).join('');
   }
   // 말풍선과 생각 풍선
   function bubble(id, text, think) {
@@ -60,7 +58,7 @@
     const b = document.createElement('div'); b.className = 'bubble' + (think ? ' think' : ''); b.id = 'bubble'; b.textContent = text; $('stage').append(b);
     const s = $('stage').getBoundingClientRect(), p = e.querySelector('svg').getBoundingClientRect(), x = p.left - s.left + p.width / 2;
     b.style.left = R.clamp(x - b.offsetWidth / 2, 8, s.width - b.offsetWidth - 8) + 'px';
-    b.style.top = Math.max(50, p.top - s.top - b.offsetHeight - 6) + 'px';
+    b.style.top = Math.max(46, p.top - s.top - b.offsetHeight - 4) + 'px'; b.style.setProperty('--tail', R.clamp(p.left - s.left + p.width / 2 - b.offsetLeft, 18, b.offsetWidth - 18) + 'px');
   }
   const hush = () => $('bubble')?.remove();
   // 기술별 쿨타임 칩
@@ -68,7 +66,7 @@
     const sk = R.SKILLS[k], n = R.cooling(u, k), locked = !R.duoReady(S, u, k), poor = u.mp < sk.cost;
     if (!sk.cd) return '';
     const why = locked ? (R.get(S, sk.with).hp > 0 ? `리나 호감 ${sk.trust}부터` : '리나가 쓰러짐') : n ? `${n}라운드 뒤` : poor ? 'MP 부족' : '준비됨';
-    return `<span class="${locked ? 'lock' : n ? 'cool' : poor ? 'poor' : 'ready'}" title="${sk.name}: ${why}">${sk.name.replace('합동기 ', '')}${locked ? `: ${why}` : n ? ` <b>${n}</b>` : ''}</span>`;
+    return `<span class="${locked ? 'lock' : n ? 'cool' : poor ? 'poor' : 'ready'}" title="${sk.name}: ${why}">${Sprites.icon(k)}${sk.name.replace('합동기 ', '')}${locked ? `: ${why}` : n ? ` <b>${n}</b>` : ''}</span>`;
   }).join('')}</div>`;
   const memLi = (u, m) => `<li class="${R.precious(m) ? 'gem' : ''}">${esc(R.recall(u, m))}</li>`;
   function memHtml(u, a, b) { // 카드에는 새로 생긴 소중한 추억과 최근 기억만 조금 보인다
@@ -87,12 +85,12 @@
     const at = [$('minds').scrollLeft, ...[...$('minds').children].map(c => c.scrollTop)];
     $('minds').innerHTML = MATES.map(id => {
       const u = R.get(S, id), v = view[id] || {}, name = k => R.get(S, k).name;
-      return `<article class="mind ${turn === id ? 'now' : ''} ${camp && camp.who === id ? 'sel' : ''}" id="mind-${id}"><header>${Sprites.face(id)}<h3>${u.name}<small>${u.job}${u.hp <= 0 ? ', 쓰러짐' : ''}</small></h3></header>
+      return `<article class="mind ${id} ${turn === id ? 'now' : ''} ${camp && camp.who === id ? 'sel' : ''}" id="mind-${id}"><header>${Sprites.face(id)}<h3>${u.name}<small>${u.job}${u.hp <= 0 ? ', 쓰러짐' : ''}</small></h3></header>
         ${v.busy ? '<p class="thought dots">생각하는 중</p>' : v.line ? `<p class="line">“${esc(v.line)}”</p>` : '<p class="thought">차례를 기다리고 있다.</p>'}
         ${v.thought && !v.busy ? `<p class="thought">속마음: ${esc(v.thought)}</p>` : ''}
         ${v.by && !v.busy ? `<div class="meta"><span class="${v.by}">${v.by === 'ai' ? 'AI 판단' : '기본 행동'}</span>${v.label ? `<span>${esc(v.label)}</span>` : ''}${v.refuse ? '<span class="no">명령 거부</span>' : ''}${v.ms ? `<span>${(v.ms / 1000).toFixed(1)}초</span>` : ''}${v.error ? `<span>${esc(v.error)}</span>` : ''}${v.delta ? `<span>호감 ${v.delta > 0 ? '+' : ''}${v.delta}</span>` : ''}</div>` : ''}
         ${phase === 'battle' || phase === 'title' ? chips(u) : ''}
-        <div class="rel">${Object.entries(u.rel).map(([k, n]) => `<span>${name(k)}</span>${bar(n, 100)}<span>${Brain.relWord(n)} ${n}${gain[id + '>' + k] ? ` <b class="up">+${gain[id + '>' + k]}</b>` : ''}</span>`).join('')}</div>
+        <div class="rel">${Object.entries(u.rel).map(([k, n]) => `<span class="who">${Sprites.face(k)}${name(k)}</span>${bar(n, 100, n < 40 ? 'cold' : n >= 60 ? 'warm' : '')}<span>${Brain.relWord(n)} ${n}${gain[id + '>' + k] ? ` <b class="up">+${gain[id + '>' + k]}</b>` : ''}</span>`).join('')}</div>
         ${memHtml(u, 2, 1)}<button type="button" class="album" data-album="${id}">추억 수첩 (${R.memories(u).treasures.length})</button></article>`;
     }).join('');
     $('minds').scrollLeft = at[0]; [...$('minds').children].forEach((c, i) => { c.scrollTop = at[i + 1] || 0; }); // 다시 그려도 보던 자리를 지킨다
@@ -163,7 +161,7 @@
     const box = $('plots'); box.hidden = phase !== 'battle'; if (box.hidden) { box.innerHTML = ''; return; }
     box.innerHTML = `<h3>적의 속셈</h3>` + (plotting ? '<p class="thought dots">적들이 작전을 짜는 중</p>' : R.live(S.foes).map(f => {
       const p = plots[f.id] || {};
-      return `<p><b>${f.name}</b> → ${f.intent.sweep ? '전체 공격' : R.get(S, f.intent.target).name} <span class="by ${p.by}">${p.by === 'ai' ? 'AI 판단' : '기본 행동'}</span><br><span class="thought">${esc(p.thought || '')}</span></p>`;
+      return `<p class="plot">${Sprites.face(f.kind, f.id)}<b>${f.name}</b> → ${f.intent.sweep ? '전체 공격' : R.get(S, f.intent.target).name} <span class="by ${p.by}">${p.by === 'ai' ? 'AI 판단' : '기본 행동'}</span><br><span class="thought">${esc(p.thought || '')}</span></p>`;
     }).join(''));
   }
   // 플레이어가 고민하는 동안 적도 생각한다. 끝나면 노리는 대상이 화면에 나온다.
@@ -184,14 +182,14 @@
   let chosen = null, resolveTurn = null;
   function drawPlay() {
     const acts = R.legal(S, 'kai'), k = R.get(S, 'kai');
-    const skills = k.skills.map((id, i) => {
+    const skills = k.skills.map(id => {
       const s = R.SKILLS[id], n = R.cooling(k, id), ok = acts.some(a => a.skill === id);
       const info = n ? `${n}라운드 뒤 사용 가능` : !ok && k.mp < s.cost ? 'MP 부족' : TIPS[id] + (s.cost ? `, MP ${s.cost}` : '') + (s.cd ? `, 쿨타임 ${s.cd}` : '');
-      return `<button type="button" class="skill" data-skill="${id}" ${ok ? '' : 'disabled'}>${n ? `<i class="shade" style="height:${n / s.cd * 100}%"></i><b class="cd">${n}</b>` : ''}<kbd>${i + 1}</kbd>${s.name}${s.item ? ` ${S.potions}개` : ''}<small>${info}</small></button>`;
+      return `<button type="button" class="skill k-${id}" data-skill="${id}" title="${info}" aria-label="${s.name}${s.item ? ` ${S.potions}개` : ''}, ${info}" ${ok ? '' : 'disabled'}><span class="art">${Sprites.icon(id)}${n ? `<i class="veil" style="height:${n / s.cd * 100}%"></i><b class="cd">${n}</b>` : ''}</span>${s.cost ? `<em class="cost ${k.mp < s.cost ? 'poor' : ''}">${s.cost}</em>` : s.item ? `<em class="cost count">${S.potions}</em>` : ''}<strong>${s.name}</strong><small>${n ? `${n}라운드 뒤` : SHORT[id]}</small></button>`;
     });
     $('play').innerHTML = chosen
-      ? `<h2>${R.SKILLS[chosen].name}, 누구에게?</h2><div class="keys">${acts.filter(a => a.skill === chosen).map((a, i) => `<button type="button" data-act="${a.id}"><kbd>${i + 1}</kbd>${a.label.split(' → ')[1]}<small>${a.hint}</small></button>`).join('')}<button type="button" data-back><kbd>Esc</kbd>뒤로</button></div>${orderHtml()}`
-      : `<h2>카이의 차례</h2><div class="keys">${skills.join('')}</div>${orderHtml()}`;
+      ? `<h2>${R.SKILLS[chosen].name}, 누구에게?</h2><div class="keys">${acts.filter(a => a.skill === chosen).map(a => { const t = R.get(S, a.target); return `<button type="button" class="skill ${t.side === 'foe' ? 'k-foe' : `k-${t.id}`}" data-act="${a.id}"><span class="art">${Sprites.face(t.kind || t.id, t.id)}</span><strong>${a.label.split(' → ')[1]}</strong><small>${a.hint.split(',')[0]}</small></button>`; }).join('')}<button type="button" class="skill k-back" data-back><span class="art">${Sprites.icon('back')}</span><strong>뒤로</strong></button></div>${orderHtml()}`
+      : `<h2>카이의 차례<span class="mpnow">MP ${k.mp}/${k.mmax}</span></h2><div class="keys">${skills.join('')}</div>${orderHtml()}`;
     document.querySelectorAll('.unit').forEach(u => { const a = chosen && acts.find(x => x.skill === chosen && x.target === u.dataset.id); u.classList.toggle('pick', !!a); u.tabIndex = a ? 0 : -1; });
   }
   const doAct = id => { if (!resolveTurn) return; const f = resolveTurn; resolveTurn = null; chosen = null; document.querySelectorAll('.pick').forEach(u => { u.classList.remove('pick'); u.tabIndex = -1; }); f(id); };
@@ -208,10 +206,12 @@
     else if (b.id === 'retry') load(Save.get('stage'));
     else if (b.id === 'again') go(start(R.nextJourney(S, Date.now() % 1e9)));
     else if (b.id === 'leave') leaveCamp();
-    else if (d.talk) { camp.who = d.talk; drawCamp(); drawMinds(); if (!PHONE.matches) $('talk').focus(); }
+    else if (d.talk) { camp.who = d.talk; drawCamp(); drawMinds(); }
   });
   $('foes').parentElement.addEventListener('click', e => {
-    const u = e.target.closest('.unit.pick'); if (!u) return peek(e.target.closest('.unit')?.dataset.id);
+    const u = e.target.closest('.unit.pick'), any = e.target.closest('.unit')?.dataset.id;
+    if (phase === 'camp' && camp && MATES.includes(any)) { camp.who = any; FX.sound('click'); drawCamp(); drawMinds(); return; }
+    if (!u) return peek(any);
     const a = R.legal(S, 'kai').find(x => x.skill === chosen && x.target === u.dataset.id); if (a) doAct(a.id);
   });
 
@@ -221,20 +221,19 @@
     if (e.key === 'Escape') return void $('play').querySelector('[data-back]')?.click();
     if (/^[1-9]$/.test(e.key)) $('play').querySelectorAll(chosen ? '[data-act]' : '[data-skill]')[e.key - 1]?.click();
   });
-  // ---- 폰 화면: 아래쪽 탭으로 한 화면씩 본다. PC에서는 모두 함께 보인다 ----
+  // ---- 아래쪽 탭으로 한 화면씩 본다 ----
   let touched = false; // 플레이어가 직접 탭을 골랐으면 카이의 차례까지 바꾸지 않는다
   function tab(name, id) {
-    document.body.dataset.tab = name; if (PHONE.matches) $('logbox').open = name === 'log';
+    document.body.dataset.tab = name; $('logbox').open = name === 'log';
     document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === name));
-    const card = id && $('mind-' + id); if (card && PHONE.matches) $('minds').scrollTo({ left: card.offsetLeft - 12, behavior: FAST ? 'auto' : 'smooth' });
+    const card = id && $('mind-' + id); if (card) $('minds').scrollTo({ left: card.offsetLeft - 12, behavior: FAST ? 'auto' : 'smooth' });
   }
   const follow = (name, id) => { if (name === 'play') touched = false; if (!touched) tab(name, id); };
-  const peek = id => { if (!PHONE.matches || !id || id === 'kai') return; touched = true; if (MATES.includes(id)) tab('minds', id); else tab('foes'); };
+  const peek = id => { if (!id || id === 'kai' || phase !== 'battle') return; touched = true; if (MATES.includes(id)) tab('minds', id); else tab('foes'); };
   $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; FX.sound('click'); touched = true; tab(b.dataset.tab); });
   const menu = open => { $('tools').classList.toggle('open', open); $('menu').setAttribute('aria-expanded', open); };
   $('menu').addEventListener('click', () => menu(!$('tools').classList.contains('open')));
   document.addEventListener('click', e => { if (!e.target.closest('#menu,#tools') || e.target.id === 'saves') menu(false); });
-  PHONE.addEventListener('change', () => { scene(...sceneNow); tab('play'); });
   const keep = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };
   function drawOptions() { $('volume').value = Math.round(FX.volume * 100); $('speed').textContent = `속도 ${FX.speed === 2 ? 2 : 1}배`; }
   $('volume').addEventListener('input', e => { FX.setVolume(e.target.value / 100); keep('party-volume', e.target.value); });
@@ -253,7 +252,7 @@
   function reset() { // 화면과 진행을 비운다
     hush(); chosen = null; resolveTurn = null; plotting = null; turn = null; gain = {}; $('fx').innerHTML = '';
     $('foes').dataset.key = $('allies').dataset.key = '-'; // 빈 목록('')과 달라야 옛 그림이 지워진다
-    $('log').innerHTML = ''; $('fire').hidden = true;
+    $('log').innerHTML = ''; $('fire').hidden = true; document.body.classList.remove('lost');
     return ++run;
   }
   async function start(s) {
@@ -261,7 +260,7 @@
     await battle(me);
   }
   async function battle(me) {
-    phase = 'battle'; gain = {}; $('fire').hidden = true; scene(false, S.stage === 1);
+    phase = 'battle'; gain = {}; $('fire').hidden = true; scene(S.stage === 1 ? 'bridge' : 'forest');
     for (;;) {
       turn = 'kai'; follow('play'); hush(); plots = S.plots || {}; plotting = null; const plan = startPlot(me); drawUnits(); drawMinds(); checkpoint();
       if (R.get(S, 'kai').hp > 0) {
@@ -300,7 +299,7 @@
     }
   }
 
-  const FIRE = `<svg viewBox="0 0 120 110"><ellipse cx="60" cy="98" rx="56" ry="11" fill="#0b191c"/><path d="M14 90l88-14 4 10-88 14zM18 76l88 14-4 10-88-14z" fill="#6d4428"/><path d="M60 4q30 32 26 56-3 24-26 24T34 60q0-16 14-28 2 10 8 12 8-18 4-40z" fill="#ff7d54"/><path d="M61 36q16 18 13 32-3 14-14 14T46 68q0-9 8-16 2 6 5 6 4-10 2-22z" fill="#ffd98a"/></svg>`;
+  const FIRE = `<svg viewBox="0 0 140 130"><ellipse cx="70" cy="114" rx="66" ry="12" fill="#12082a" opacity=".55"/><g fill="#6b7296" stroke="#1c1230" stroke-width="2.500"><ellipse cx="18" cy="112" rx="13" ry="8"/><ellipse cx="122" cy="112" rx="13" ry="8"/><ellipse cx="42" cy="121" rx="13" ry="7"/><ellipse cx="98" cy="121" rx="13" ry="7"/><ellipse cx="70" cy="123" rx="14" ry="7"/></g><g fill="#ffb27a" opacity=".75"><path d="M26 107q-10-5-16 2 8-2 16-2zM114 107q10-5 16 2-8-2-16-2zM50 116q-8-4-16 1zM106 116q-8-4-16 1zM78 118q-8-4-16 1z"/></g><g stroke="#1c1230" stroke-width="2.500" stroke-linejoin="round"><path d="M24 104L108 84l5 11-84 20z" fill="#8a5236"/><path d="M116 104L32 84l-5 11 84 20z" fill="#74432e"/><ellipse cx="27" cy="110" rx="4.500" ry="6" fill="#e0a878"/><ellipse cx="113" cy="110" rx="4.500" ry="6" fill="#e0a878"/></g></svg><i class="glow"></i><i class="f1"></i><i class="f2"></i><i class="f3"></i>`;
   async function enterCamp(me) {
     for (const id of MATES) R.remember(R.get(S, id), S.party.some(p => p.hp <= 0) ? '어스름 숲길에서 누군가 쓰러졌지만 겨우 이겼다' : '어스름 숲길 전투에서 모두 살아서 이겼다', 2, 'win');
     R.rest(S); turn = null; hush(); FX.sound('win'); phase = 'camp'; camp = { who: 'rina', talks: { rina: [], born: [], sera: [] } }; view = {}; checkpoint();
@@ -312,15 +311,15 @@
     }
     checkpoint();
   }
-  function drawCampScene() { follow('play'); scene(true); $('fire').innerHTML = FIRE; $('fire').hidden = false; drawUnits(); drawCamp(); drawMinds(); }
+  function drawCampScene() { follow('play'); scene('camp'); $('fire').innerHTML = FIRE; $('fire').hidden = false; drawUnits(); drawCamp(); drawMinds(); }
   function drawCamp() {
-    $('play').innerHTML = `<h2>모닥불 앞에서</h2><div class="chips" style="margin:0 0 8px">${MATES.map(id => `<button type="button" data-talk="${id}" aria-pressed="${camp.who === id}">${R.get(S, id).name}</button>`).join('')}</div>
+    $('play').innerHTML = `<h2>모닥불 앞에서</h2><div class="chips" style="margin:0 0 8px">${MATES.map(id => `<button type="button" data-talk="${id}" aria-pressed="${camp.who === id}">${Sprites.face(id)}${R.get(S, id).name}</button>`).join('')}</div>
       <ul class="chat" id="chat"></ul><form id="talkform"><label for="talk">${R.get(S, camp.who).name}에게 할 말</label><div class="say"><input id="talk" maxlength="80" autocomplete="off" placeholder="예: 아까는 고마웠어"><button>말하기</button></div></form>
       <p style="margin-top:12px"><button type="button" class="go" id="leave">무너진 다리로 출발</button></p>`;
     drawCampLog();
     $('talkform').addEventListener('submit', talk);
   }
-  function drawCampLog() { const c = $('chat'); if (!c) return; c.innerHTML = camp.talks[camp.who].map(t => `<li><b>${esc(t.who)}</b> ${esc(t.text)}</li>`).join(''); c.scrollTop = 1e6; }
+  function drawCampLog() { const c = $('chat'); if (!c) return; c.innerHTML = camp.talks[camp.who].map(t => { const me = t.who === '카이'; return `<li class="${me ? 'me' : ''}">${Sprites.face(me ? 'kai' : camp.who)}<p><b>${esc(t.who)}</b> ${esc(t.text)}</p></li>`; }).join('') + (view[camp.who]?.busy ? '<li><p class="dots">생각하는 중</p></li>' : ''); $('allies').querySelectorAll('.unit').forEach(u => u.classList.toggle('talking', u.dataset.id === camp.who)); c.scrollTop = 1e6; }
   async function talk(e) {
     e.preventDefault();
     const text = $('talk').value.trim(), id = camp.who, me = run; if (!text || view[id]?.busy) return;
@@ -334,7 +333,7 @@
 
   async function finish(me, won, loaded) {
     phase = 'end'; follow('play'); camp = null; turn = null; hush(); if (!loaded) FX.sound(won ? 'win' : 'lose'); if (won && !loaded) R.rest(S);
-    scene(won); $('fire').innerHTML = FIRE; $('fire').hidden = !won; drawUnits();
+    document.body.classList.toggle('lost', !won); scene(won ? 'dawn' : S.stage === 1 ? 'bridge' : 'forest'); drawUnits();
     say(won ? '<b>승리</b> 다리를 되찾았다.' : '<b>패배</b> 일행이 모두 쓰러졌다.');
     $('play').innerHTML = `<h2>${won ? '여행이 끝났다' : '다시 도전할까?'}</h2><p>${won ? '동료들이 이번 여행을 돌아본다.' : '다른 명령을 내리거나 모닥불에서 다른 말을 건네 보자.'}</p>${won ? '<button type="button" class="go" id="again">기억을 안고 다시 떠나기</button> ' : Save.get('stage') ? '<button type="button" class="go" id="retry">이 전투 다시 하기</button> ' : ''}<button type="button" id="start">처음부터 다시</button>${won ? '<p class="thought" style="margin-top:8px">다시 떠나면 동료의 기억, 호감도, 합동기가 이어진다.</p>' : ''}`;
     if (!loaded) view = {}; drawMinds(); checkpoint();
@@ -343,8 +342,8 @@
 
   function title() {
     const old = Save.get('auto');
-    follow('play'); S = R.newGame(7); scene(false); drawUnits(); drawMinds();
-    $('play').innerHTML = `<h2>카이가 되어 일행을 이끈다</h2><p>카이만 직접 조종한다. 동료 셋은 성격, 관계, 기억을 보고 스스로 행동하고, 명령을 거부하기도 한다. 전투에서 겪은 일은 기억에 남는다.</p>${old ? `<button type="button" class="go" id="resume">이어하기</button> <button type="button" id="start">새로 시작</button><p class="thought" style="margin-top:8px">${summary(old)}</p>` : '<button type="button" class="go" id="start">전투 시작</button>'}${WEB && Brain.hasGemini() ? '<p class="thought" style="margin-top:8px">동료에게 쓴 말은 AI가 대답하도록 Google(Gemini)로 전송되고, Google 서비스 개선에 쓰일 수 있다. 이름이나 연락처 같은 개인정보는 쓰지 말자. 메뉴에서 AI를 끌 수 있다.</p>' : ''}`;
+    follow('play'); S = R.newGame(7); scene('forest'); drawUnits(); drawMinds();
+    $('play').innerHTML = `<p class="lead">동료는 스스로 생각하고 기억한다.<br>명령을 거부하기도 한다.</p>${old ? `<button type="button" class="go" id="resume">이어하기</button> <button type="button" id="start">새로 시작</button><p class="thought" style="margin-top:8px">${summary(old)}</p>` : '<button type="button" class="go" id="start">전투 시작</button>'}${WEB && Brain.hasGemini() ? '<p class="thought" style="margin-top:8px">동료에게 쓴 말은 AI가 대답하도록 Google(Gemini)로 전송되고, Google 서비스 개선에 쓰일 수 있다. 이름이나 연락처 같은 개인정보는 쓰지 말자. 메뉴에서 AI를 끌 수 있다.</p>' : ''}`;
   }
   // ---- 저장과 불러오기 ----
   const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
