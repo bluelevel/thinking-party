@@ -67,7 +67,7 @@
   ];
   // 여행을 거듭할수록 적이 강해진다. 회차별 체력 상승 비율이고, 공격력은 그 0.4배만큼 오른다.
   // 완주 비율이 회차마다 고르게 떨어지도록 모의 여행으로 맞춘 값이다. 2~3회차는 합동기가 풀려 일행이 강해지는 만큼 크게 오른다. 표가 끝나면 회차마다 NEXT씩 더 오른다.
-  const HARDER = [-.02, .05, .19, .24, .267, .282, .292, .302], NEXT = .01;
+  const HARDER = [0, .11, .215, .255, .28, .295, .31, .322], NEXT = .01;
   const harder = s => { const n = s.journey - 1, end = HARDER.length - 1, k = HARDER[Math.min(n, end)] + Math.max(0, n - end) * NEXT; return { hp: 1 + k, atk: 1 + k * .4 }; };
   const LAST = STAGES.length - 1, POISON = 7;
   // 적의 특징에 따라 기술이 얼마나 통하는지

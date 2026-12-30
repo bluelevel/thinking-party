@@ -210,7 +210,7 @@ JSON으로 답하라: thought(남에게 말하지 않는 솔직한 속마음, �
       if (u.mp < 12 || o.guard) go(has('guard'), '지금은 힘을 모아 두자.');
       go(has('light', weak.id));
     } else if (id === 'born') {
-      const frail = aimed.some(f => ['rina', 'sera'].includes(f.intent.target) && get(s, f.intent.target).hp < 45);
+      const hurtMate = t => ['rina', 'sera'].includes(t.id) && t.hp / t.max < 0.75, frail = aimed.some(f => hurtMate(get(s, f.intent.target))); // 노려지는 리나나 세라가 다쳤으면 막아선다
       if ((o.guard || frail || aimed.length >= 2 && ratio < 0.5) && u.hp > 30) go(has('taunt'), '저 녀석들 다치는 꼴은 죽어도 못 본다.');
       if (u.hp < 25) go(has('guard'), '젠장, 숨 좀 돌리자.');
       go(has('duo', weak.id), '때리는 만큼 다 같이 막는다. 리나, 가자.');
