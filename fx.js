@@ -177,13 +177,15 @@ window.FX = (() => {
     }
   };
   fx.hurt = (e, side, big) => {
-    fx.mood(e, 'ouch', big ? 1100 : 800);
+    fx.mood(e, 'ouch', big ? 1100 : 800); if (big && fx.volume > 0) navigator.vibrate?.(28); // 크게 맞으면 폰이 짧게 울린다
     anim(pic(e), [{ transform: 'none', filter: 'brightness(2.6)' }, { transform: `translateX(${side * (big ? 24 : 13)}px) rotate(${side * (big ? 8 : 4)}deg)`, filter: 'brightness(1)' }, { transform: 'none', filter: 'none' }], big ? 380 : 270);
     burst(e, 'spark', big ? 10 : 6, 9);
   };
   // 쓰러진 자리에서 빛과 연기가 흩어진다
   fx.fall = e => { if (GL.on && !calm && e) GL.soul(spot(e)); };
   fx.party = () => { if (GL.on && !calm) GL.party(); };
-  fx.wait = wait; fx.unlockAudio = audio; fx.state = () => ac && ac.state; fx.names = Object.keys(SOUNDS);
+  fx.wait = wait; fx.unlockAudio = audio; fx.state = () => ac && ac.state; fx.bus = () => ac && { ac, out };
+  // 다른 앱으로 가면 소리를 멈추고, 돌아오면 잇는다
+  document.addEventListener('visibilitychange', () => { if (ac) (document.hidden ? ac.suspend() : ac.resume()).catch(() => {}); }); fx.names = Object.keys(SOUNDS);
   return fx;
 })();

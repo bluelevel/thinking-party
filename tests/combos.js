@@ -1,0 +1,14 @@
+const R=require('../rules.js'),B=require('../ai.js');const ok=(n,v,x='')=>console.log(v?'O':'X',n,x);
+const mk=(st=1)=>{const s=R.newGame(5);R.startStage(s,st);for(const q of s.party)for(const k in q.rel||{})q.rel[k]=90;R.unlock(s,[]);return s};
+let s=R.newGame(1);ok('처음에는 모두 잠김',!R.legal(s,'kai').some(a=>/flame|vow/.test(a.id))&&!R.legal(s,'born').some(a=>/duo/.test(a.id))&&!R.legal(s,'sera').some(a=>a.id==='thunder'));
+s=mk();let e=R.perform(s,'born','duo:toad'),d=e.find(x=>x.type==='dmg').n;ok('보호막이 피해에 비례',R.live(s.party).every(p=>p.shield===Math.round(d*.35)),d+'→'+s.party[0].shield);
+const c=R.restore(JSON.parse(JSON.stringify(s)));ok('보호막 저장',c.party[0].shield===s.party[0].shield&&c.duos.vow&&c.duos.thunder);
+s.party[1].shield=999;s.foes[0].intent={target:'rina'};let h=s.party[1].hp;R.foeAct(s,'mush1');ok('보호막이 막으면 피해도 독도 없음',s.party[1].hp===h&&!s.party[1].poison&&s.party[1].shield<999);
+R.startRound(s);ok('다음 라운드까지 유지',s.party[0].shield>0);R.startRound(s);ok('두 라운드 뒤 사라짐',!s.party[0].shield&&!s.party[1].shield);
+s=mk();s.party.forEach(p=>{p.hp=30;p.poison=2});R.perform(s,'kai','vow');ok('맹세: 회복, 독 해제, 피해 감소',s.party.every(p=>p.hp===54&&!p.poison&&p.oath));
+s=mk();s.party.forEach(p=>p.hp=p.max);ok('맹세는 다치지 않아도 씀',R.legal(s,'kai').some(a=>a.id==='vow'));
+const av=f=>{let t=0;for(let i=1;i<=400;i++){const g=mk(2);g.seed=i*777;g.foes[0].intent={target:'born'};f(g);const x=g.party[2].hp;R.foeAct(g,'troll');t+=x-g.party[2].hp}return t/400};const n=av(()=>{});ok('맹세 40% 감소',Math.abs(av(g=>g.party[2].oath=true)/n-.6)<.03);ok('약화 30% 감소',Math.abs(av(g=>g.foes[0].shocked=true)/n-.7)<.03);
+s=mk();s.party[3].hp=0;ok('짝이 쓰러지면 못 씀',!R.legal(s,'kai').some(a=>/flame/.test(a.id)));
+const old=JSON.parse(JSON.stringify(mk()));delete old.duos;old.duo=true;ok('옛 저장의 합동기 유지',R.restore(old).duos.duo===true);
+s=R.newGame(1);ok('대화 상한 +4',R.talkFeel(s,'rina',5)+R.talkFeel(s,'rina',5)+R.talkFeel(s,'rina',5)===4);
+s=mk();ok('AI 문구에 새 합동기',/천둥 도끼/.test(B.battlePrompt(s,'sera'))&&!/undefined/.test(B.battlePrompt(s,'sera')+B.battlePrompt(s,'born')));

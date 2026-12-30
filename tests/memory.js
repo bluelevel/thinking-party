@@ -1,0 +1,14 @@
+const R=require('../rules.js'),B=require('../ai.js');const ok=(n,v)=>console.log(v?'O':'X',n);
+let s=R.newGame(1);const r=()=>R.get(s,'rina');
+const guard=n=>{for(let i=0;i<n;i++){s.foes.forEach(f=>{f.hp=f.max;f.intent={target:'rina'};f.frozen=false});const b=R.get(s,'born');b.hp=112;b.mp=20;b.cd={};R.perform(s,'born','taunt');var e=R.foeAct(s,'wolf1');R.startRound(s)}return e};
+guard(1);ok('한 번 막아 주면 아직 최근 기억',R.memories(r()).recent.some(m=>m.k==='guard:born'));
+const e=guard(1);ok('두 번이면 소중한 추억',R.memories(r()).treasures.some(m=>m.k==='guard:born')&&e.some(x=>x.type==='treasure'));guard(3);
+ok('같은 일은 하나로 합침',r().mem.filter(m=>m.k==='guard:born').length===1&&r().mem.find(m=>m.k==='guard:born').n===5);
+for(let i=0;i<30;i++)R.remember(r(),'사소한 일 '+i,1);ok('사소한 일 30개에도 추억 유지',r().mem.some(m=>m.k==='guard:born')&&R.memories(r()).recent.length===4);
+for(let i=0;i<30;i++)R.remember(r(),'큰일 '+i,4);ok('소중한 추억 최대 6+처음 2',R.memories(r()).treasures.length===8);ok('여러 번 겪은 추억이 끝까지 남음',r().mem.some(m=>m.k==='guard:born'));
+ok('방금 일은 바로 잊지 않음',r().mem.some(m=>m.t==='큰일 29'));
+r().rel.born=60;ok('친해지면 다르게 떠올림',/웃으며/.test(R.recall(r(),r().mem.find(m=>m.about==='born'))));
+for(let i=0;i<5;i++)s=R.nextJourney(s,i+2);ok('다섯 번 더 여행해도 유지',r().mem.some(m=>m.k==='guard:born')&&r().mem.find(m=>m.k==='home').n===5&&s.journey===6);
+const c=R.restore(JSON.parse(JSON.stringify(s)));ok('저장 뒤 동일',JSON.stringify(c.party.map(p=>(p.mem||[]).map(m=>[m.t,m.w,m.n,m.j]).sort()))===JSON.stringify(s.party.map(p=>(p.mem||[]).map(m=>[m.t,m.w,m.n,m.j]).sort())));
+const o=JSON.parse(JSON.stringify(R.newGame(3)));o.party[1].mem=['예전에 카이가 불타는 마을에서 나를 업고 나왔다','보른이 나를 "겁쟁이"라고 불렀다','보른이 외눈 늑대의 공격을 나 대신 맞아 줬다','모닥불에서 카이가 "안녕"라고 말했다'];const q=R.restore(o);ok('이전 버전 저장도 이어짐',q.party[1].mem.length===4&&q.party[1].mem[2].k==='guard:born'&&q.party[1].mem.filter(m=>m.core).length===2);
+s=R.newGame(1);guard(3);console.log(B.battlePrompt(s,'rina').split('\n\n[전투')[0]);

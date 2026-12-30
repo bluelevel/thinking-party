@@ -165,27 +165,27 @@ JSON으로 답하라: thought(남에게 말하지 않는 솔직한 속마음, �
   const clean = t => String(t || '').replace(/[^\uac00-\ud7a3\u3130-\u318fa-zA-Z0-9\s.,!?~…'"“”‘’·:;()\-♪]/g, '').replace(/\s+/g, ' ').replace(/^[\s.,]*(?=[가-힣])/, '').replace(/^["“”']+|["“”']+$/g, '').trim();
 
   // ---- 저장된 기본 행동 ----
-  const LINES = {
-    heal: ['으아, 피 나잖아요! 금방 낫게 해 줄게요!', '가만있어 봐요, 따끔해도 참기예요!', '진짜 다들 왜 이렇게 무모해요!'],
-    healall: ['다들 이리 모여 봐요, 한 번에 갈게요!', '아무도 쓰러지기 없기예요, 약속!'],
-    light: ['에잇! ...어, 맞았다? 저 맞혔어요!', '미안해요! 근데 제 친구들 괴롭히면 안 돼요!', '저, 저도 한다면 한다고요!'],
-    axe: ['으랏차! 어디 한번 버텨 보시지!', '하! 간지럽지도 않냐?', '내 도끼가 배고프시단다!'],
-    crush: ['이건 좀 아플 거다, 으라차차!', '허리 나가도 책임 못 진다! 으랏차!'],
-    taunt: ['야, 이 털북숭이들아! 나랑 놀자고!', '이봐, 못난이! 상대는 이쪽이다!', '내 뒤로 숨어! 여긴 안 뚫린다!'],
-    thunder: ['보른, 도끼 들어. ...내 번개니까 떨어뜨리지 마.', '하늘 봐, 아저씨. 한 방에 간다.'],
-    duo: ['꼬맹이, 박자 맞춰! 하나, 둘, 으랏차!', '우리 꼬맹이 빛 좀 빌리자고!'],
-    fire: ['하아... 귀찮으니까 그냥 타 줄래?', '어머, 추워 보이길래.', '우리 애들 건드린 값이야. ...방금 건 못 들은 걸로 해.'],
-    bolt: ['줄 서 봐. 한 번에 끝내 줄게.', '하나씩 상대하기 귀찮거든.'],
-    freeze: ['쉿. 거기서 머리 좀 식히고 있어.', '딱히 지켜 준 거 아니거든? 저게 거슬렸을 뿐이야.'],
-    spark: ['이 정도면 충분하지 않아?', '휴... 오늘은 이걸로 봐줘.'],
-    guard: { rina: ['으으, 저 없는 셈 쳐 주세요...!', '숨 좀, 숨 좀 고를게요!'], born: ['쳇, 허리 좀 펴고 하자.', '도망치는 거 아니다! 쉬는 거다!'], sera: ['잠깐 쉴래. 깨우지 마.', '하아... 커피 마시고 싶다.'] },
-  };
-  // 카이가 합동기를 쓸 때 짝이 하는 말
-  const MATE = {
-    flame: ['칼 이리 내. 태워 줄게. ...데지나 마.', '한 번만이야. 제대로 휘둘러, 바보야.', '내 불꽃, 아까운 데 쓰지 마.'],
-    vow: ['네! 저랑 카이가 다 지킬게요!', '아무도 안 다치게... 약속이에요!', '같이 빌어요! 하나, 둘!'],
-  };
+  const L = root.Lines || require('./lines.js'); // 대사는 lines.js에 있다
   const pick = a => a[Math.floor(Math.random() * a.length)];
+  // 요즘 한 말은 피해서 고른다. 다 했던 말이면 가장 오래된 것을 고른다
+  const said = [];
+  function fresh(list) {
+    const left = list.filter(x => !said.includes(x)), x = left.length ? pick(left) : [...list].sort((a, b) => said.lastIndexOf(a) - said.lastIndexOf(b))[0];
+    said.push(x); if (said.length > 60) said.shift(); return x;
+  }
+  // 리나는 사이에 따라 "보른 씨", "아저씨", "세라 씨", "세라 언니"라고 부른다
+  function call(u, line) {
+    if (u.id !== 'rina') return line; const b = u.rel.born >= 60 ? '아저씨' : '보른 씨', c = u.rel.sera < 40 ? '세라 씨' : '세라 언니';
+    return line.replace(/보른(이(?=[ 요랑])|은|을)?/g, (all, j, at) => b + (j === '이' ? line[at + all.length] === ' ' ? '가' : '' : { 은: '는', 을: '를' }[j] || '')).replace(/세라(?: 언니)?/g, c);
+  }
+  // 상황에 어울리는 말이 있으면 그 말을, 없으면 기술에 맞는 말을 고른다
+  function speak(s, u, a) {
+    const foes = live(s.foes), spots = L.SPOT, rest = !a.target || get(s, a.target).side !== 'foe', weak = live(s.party).find(p => p !== u && p.hp / p.max < .35), f = a.target && get(s, a.target);
+    const may = [[a.kill >= .85, 'kill', .5], [u.hp / u.max < .35 && !a.heal, 'hurt', .45], [weak && !rest, 'mate', .45], [foes.some(x => x.id === 'dragon') && !rest, 'boss', .25], [foes.length === 1 && !rest, 'last', .22]];
+    const hit = may.find(m => m[0] && Math.random() < m[2]), furry = foes.some(x => x.kind === 'wolf'), base = L.SKILL[a.skill];
+    const list = hit ? spots[hit[1]][u.id] : (Array.isArray(base) ? base : base[u.id]).filter(x => (furry || !/털북숭이/.test(x)) && (foes.length === 3 || !/셋 다/.test(x)));
+    return call(u, fresh(list).replaceAll('{m}', weak ? weak.name : '').replaceAll('{f}', f ? f.name : ''));
+  }
   function readOrder(s, id) { // 명령 문장에서 뜻만 대충 읽는다
     const t = orderFor(s, id);
     return { heal: /치유|치료|회복|살려/.test(t), guard: /방어|막아|버티|지켜|수비/.test(t), hit: /공격|처치|쓰러|몰아|부숴|집중/.test(t),
@@ -244,8 +244,7 @@ JSON으로 답하라: thought(남에게 말하지 않는 솔직한 속마음, �
       if (u.mp < 8 && !rested) go(has('guard'), '마력을 모아야 해.');
       go(has('spark', weak.id));
     }
-    const furry = live(s.foes).some(f => f.kind === 'wolf'), l = Array.isArray(LINES[a.skill]) ? LINES[a.skill].filter(x => furry || !/털북숭이/.test(x)) : LINES[a.skill];
-    return { action: a.id, label: a.label, thought: thought || '약해진 적부터 정리하자.', line: pick(Array.isArray(l) ? l : l[id]), refuse: false, by: 'rule', ms: 0 };
+    return { action: a.id, label: a.label, thought: thought || fresh(L.THINK[id]), line: speak(s, u, a), refuse: false, by: 'rule', ms: 0 };
   }
 
   async function decide(s, id) {
@@ -319,11 +318,6 @@ JSON으로 답하라. 적마다 thought(왜 그 상대인지 속마음, 열 단�
   }
 
   // ---- 모닥불 ----
-  // AI가 없을 때 다음 길을 두고 하는 말. 없는 길에서는 추억을 꺼낸다.
-  const AHEAD = {
-    bridge: { rina: '내일은 트롤이 있는 다리래요. 트롤도... 다리가 좋아서 지키는 걸까요?', born: '트롤이라. 덩치만 큰 녀석이다. 넌 내 뒤만 잘 따라와.', sera: '트롤은 머리가 나빠. 문제는 우리 쪽에도 그런 사람이 있다는 거지. ...농담이야.' },
-    peak: { rina: '저 산꼭대기가 빨개요... 무서운데, 다 같이 가면 갈 수 있어요. 그렇죠?', born: '용이라니, 크흠. 이거 끝나면 술은 네가 사는 거다. 그러니까 다 살아서 와.', sera: '용은 불에 강해. 내 불꽃은 별로 소용없을 거야. ...얼음을 아껴 둘게. 너희 때문은 아니고.' },
-  };
   async function campLine(s, id, ending) {
     const u = get(s, id), { treasures } = R.memories(u);
     const news = treasures.filter(m => !m.core), from = news.length ? news : treasures;
@@ -335,10 +329,9 @@ ${voice(u)}지금 문득 이 추억이 떠올랐다: "${last}"
 JSON으로 답하라: line(대사 한두 문장, 쉰 자 안팎으로 짧게)`, obj({ line: str(150) }));
       return { line: spoke(id, clean(j.line)), by: 'ai' };
     } catch { /* 아래 기본 대사 */ }
-    const about = !ending && AHEAD[(R.STAGES[s.stage + 1] || {}).key]; // 다음 길 이야기와 추억 이야기를 번갈아 한다
-    if (about) return { line: about[id], by: 'rule' };
-    const wrap = { rina: `있잖아요... ${last}는 거, 저 자꾸 생각나요. 헤헤, 이상하죠?`, born: `크흠, 거 뭐냐. ${last}는 거 말이다. 자꾸 마음에 걸리더라고. ...밥은 먹었냐?`, sera: `하아... ${last}는 거, 자꾸 생각나네. ...뭐, 뭘 봐? 그냥 그렇다고.` };
-    return { line: wrap[id], by: 'rule' };
+    const about = !ending && L.AHEAD[(R.STAGES[s.stage + 1] || {}).key]; // 다음 길 이야기와 추억 이야기를 번갈아 한다
+    if (about) return { line: call(u, fresh(about[id])), by: 'rule' };
+    return { line: call(u, fresh(L.RECALL[id]).replace('{t}', last)), by: 'rule' };
   }
   // 성격에 빠진 채로는 평범한 말도 욕으로 듣는다. 그래서 말의 종류는 성격 없이 따로 판정하고, 점수는 여기서 정한다.
   const FEEL = { '욕설이나 무시': -5, '비난이나 불평': -3, '일상적인 말이나 질문': 0, '칭찬이나 위로': 2, '감사나 사과': 3 };
@@ -375,13 +368,13 @@ JSON으로 답하라: heard(카이가 한 말의 뜻을 짧게), line(${u.name}�
     } catch { /* 아래 기본 대사 */ }
     const good = /고마|고맙|잘했|미안|믿|든든|최고|수고|괜찮/.test(text), bad = /멍청|못하|못해|한심|실망|쓸모|겁쟁이/.test(text);
     const f = good ? 3 : bad ? -3 : 0;
-    const say = { rina: ['미안해요... 다음엔 더 잘할게요. 저 진짜 노력할게요!', '네, 네! 듣고 있어요. 그래서요?', '헤헤... 그런 말 하면 저 진짜 우쭐해져요?'],
-      born: ['...허, 말 한번 맵네. 그래, 내가 더 잘하마.', '허허, 그러냐. 춥다, 불 가까이 앉아.', '크흠! 뭐, 뭘 그런 걸 갖고... 술이나 한잔 사.'],
-      sera: ['흥, 하나도 안 아프거든? ...진짜로 안 아프다고.', '하아... 뭐, 심심하니까 들어는 줄게.', '뭐, 뭐래! 딱히 널 위해서 한 거 아니거든?!'] };
-    return { line: say[id][Math.sign(f) + 1], feeling: f, by: 'rule' };
+    // 다른 동료 이야기면 그 사이에 맞게, 아는 낱말이 있으면 그 이야기로, 없으면 말의 뜻에 맞게 답한다
+    const who = !f && Object.keys(L.ABOUT[id]).find(k => text.includes(names[k]) || k === 'born' && /아저씨/.test(text)), topic = !f && !who && L.TALK.find(t => t[0].test(text));
+    const from = who ? L.ABOUT[id][who][['far', 'mid', 'near'][near(u.rel[who])]] : topic ? topic[1][id] : L.REPLY[id][Math.sign(f) + 1];
+    return { line: call(u, fresh(from)), feeling: f, by: 'rule' };
   }
 
-  const mateLine = k => MATE[k] && pick(MATE[k]);
+  const mateLine = k => L.MATE[k] && fresh(L.MATE[k]);
   root.Brain = { mateLine, judge, plot, foePrompt, link, connectAny, hasGemini, connect, connectClaude, decide, fallback, campLine, campReply, orderFor, relWord, battlePrompt, systemPrompt };
   if (typeof module !== 'undefined') module.exports = root.Brain;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -17,8 +17,9 @@
   // 배경 그림은 scenery.js. 떠다니는 빛(반딧불, 불티, 꽃잎)은 장면마다 CSS가 색을 바꾼다
   function scene(k) {
     if (document.body.dataset.scene === k) return;
-    document.body.dataset.scene = k; $('scene').innerHTML = Scenery.draw(k); GL.scene?.(k);
+    document.body.dataset.scene = k; $('scene').innerHTML = Scenery.draw(k); GL.scene?.(k); tuneUp();
   }
+  const tuneUp = () => Music.play(phase === 'title' ? 'title' : document.body.classList.contains('lost') ? '' : document.body.dataset.scene);
   $('motes').innerHTML = Array.from({ length: 16 }, (_, i) => `<i style="left:${(i * 37 + 5) % 100}%;top:${28 + i * 29 % 62}%;animation-delay:${-i * 1.7}s;animation-duration:${7 + i % 5 * 1.6}s;scale:${.6 + i % 4 * .28}"></i>`).join('');
   $('menu').innerHTML = Sprites.icon('gear');
   for (const [k, i] of [['play', 'slash'], ['minds', 'heal'], ['foes', 'foes'], ['log', 'log']]) $('tabs').querySelector(`[data-tab=${k}]`).insertAdjacentHTML('afterbegin', Sprites.icon(i));
@@ -87,6 +88,9 @@
   }
   $('minds').addEventListener('click', e => { const b = e.target.closest('[data-album]'); if (b) { FX.sound('click'); openAlbum(b.dataset.album); } });
   $('albumclose').addEventListener('click', () => $('album').close());
+  let looking = ''; // 지금 비춰 주는 동료. 플레이어가 직접 넘기면 멈춘다
+  const toCard = () => { const c = looking && $('mind-' + looking); if (c) $('minds').scrollLeft = c.offsetLeft - $('minds').firstElementChild.offsetLeft; };
+  for (const k of ['pointerdown', 'touchstart']) $('minds').addEventListener(k, () => { looking = ''; }, { passive: true });
   function drawMinds() {
     const at = [$('minds').scrollLeft, ...[...$('minds').children].map(c => c.scrollTop)];
     $('minds').innerHTML = MATES.map(id => {
@@ -99,7 +103,7 @@
         <div class="rel">${Object.entries(u.rel).map(([k, n]) => `<span class="who">${Sprites.face(k)}${name(k)}</span>${bar(n, 100, n < 40 ? 'cold' : n >= 60 ? 'warm' : '')}<span>${Brain.relWord(n)} ${n}${gain[id + '>' + k] ? ` <b class="up">+${gain[id + '>' + k]}</b>` : ''}</span>`).join('')}</div>
         ${memHtml(u, 2, 1)}<button type="button" class="album" data-album="${id}">추억 수첩 (${R.memories(u).treasures.length})</button></article>`;
     }).join('');
-    $('minds').scrollLeft = at[0]; [...$('minds').children].forEach((c, i) => { c.scrollTop = at[i + 1] || 0; }); // 다시 그려도 보던 자리를 지킨다
+    $('minds').scrollLeft = at[0]; [...$('minds').children].forEach((c, i) => { c.scrollTop = at[i + 1] || 0; }); toCard(); // 다시 그려도 보던 자리를 지킨다
   }
   const WEB = location.protocol === 'https:' && !window.claude; // 인터넷에 올린 폰 버전. AI는 Gemini만 쓸 수 있다
   function drawBrain() {
@@ -107,6 +111,10 @@
     $('brain').className = on ? 'on' : '';
     $('brain').textContent = l.on ? (!l.use ? 'AI 꺼짐 (기본 행동)' : l.live ? `AI 켜짐: ${l.model}` : 'AI 쉬는 중 (사용량 초과)') : WEB && !Brain.hasGemini() ? '동료 판단: 기본 행동' : l.error ? `AI ${l.error}, 다시 찾기` : 'AI 연결 안 됨, 다시 찾기'; $('brain').disabled = WEB && !l.on && !Brain.hasGemini();
   }
+  // 읽을 시간을 준다. 장면을 누르면 바로 넘어간다
+  let skip = null;
+  const read = ms => new Promise(r => { const t = setTimeout(end, ms / FX.speed); function end() { clearTimeout(t); if (skip === end) skip = null; r(); } skip = end; });
+  $('stage').addEventListener('click', e => { if (!skip || e.target.closest('#menu,#tools')) return; e.stopPropagation(); skip(); }, true);
   const say = html => { $('ticker').innerHTML = html; };
   function log(text) { const li = document.createElement('li'); li.textContent = text; $('log').append(li); $('log').scrollTop = 1e6; }
 
@@ -132,9 +140,9 @@
     const me = run;
     const act = ev.find(e => e.type === 'act'), hits = ev.filter(e => e.n || e.soak), foe = S.foes.some(f => f.id === act.from);
     log(act.text + (line ? ` “${line}”` : '')); say(esc(act.text));
-    const mate = R.SKILLS[act.skill]?.with; if (mate) { hush(); await cutin(act.skill, act.from, mate); alive(me); el(mate).classList.add('acting'); if (!line) { const t = Brain.mateLine(act.skill); if (t) { log(`  ${R.get(S, mate).name}: “${t}”`); bubble(mate, t); await wait(1300); alive(me); } } }
-    if (line) { bubble(act.from, line); await wait(Math.min(2200, 700 + line.length * 38)); alive(me); }
-    if (mate) hush();
+    const mate = R.SKILLS[act.skill]?.with; if (mate) { hush(); await cutin(act.skill, act.from, mate); alive(me); el(mate).classList.add('acting'); if (!line) { const t = Brain.mateLine(act.skill); if (t) { log(`  ${R.get(S, mate).name}: “${t}”`); bubble(mate, t); await read(1300); alive(me); } } }
+    if (line) { bubble(act.from, line); await read(Math.min(2200, 700 + line.length * 38)); alive(me); }
+    hush(); // 말풍선이 맞는 쪽의 체력을 가리지 않게
     const ids = [...new Set(hits.filter(e => !e.recoil && (act.skill === 'vow' || !mate || e.type === 'dmg')).map(e => e.to))];
     if (!ids.length && act.to) ids.push(act.to);
     if (act.skill === 'vow') for (const p of R.live(S.party)) if (!ids.includes(p.id)) ids.push(p.id);
@@ -170,8 +178,8 @@
     }
     const gem = ev.filter(e => e.type === 'treasure');
     for (const e of gem) log(`  ${R.get(S, e.who).name}의 소중한 추억: ${e.text}`);
-    if (gem.length) { say(`<b>${[...new Set(gem.map(e => R.get(S, e.who).name))].join(', ')}</b>의 소중한 추억이 되었다<br>“${esc(gem[0].text)}”`); FX.sound('bond'); await wait(1800); alive(me); }
-    for (const un of ev.filter(e => e.type === 'unlock')) { log(un.text); say(`<b>${un.text}</b>`); FX.sound('duo'); await wait(1700); alive(me); }
+    if (gem.length) { say(`<b>${[...new Set(gem.map(e => R.get(S, e.who).name))].join(', ')}</b>의 소중한 추억이 되었다<br>“${esc(gem[0].text)}”`); FX.sound('bond'); await read(1800); alive(me); }
+    for (const un of ev.filter(e => e.type === 'unlock')) { log(un.text); say(`<b>${un.text}</b>`); FX.sound('duo'); await read(1700); alive(me); }
   }
 
   // 라운드가 바뀔 때 독 피해를 보여 준다
@@ -259,7 +267,7 @@
   function tab(name, id) {
     document.body.dataset.tab = name; $('logbox').open = name === 'log';
     document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === name));
-    const card = id && $('mind-' + id); if (card) $('minds').scrollTo({ left: card.offsetLeft - 12, behavior: FAST ? 'auto' : 'smooth' });
+    if (id) { looking = id; toCard(); }
   }
   const follow = (name, id) => { if (name === 'play') touched = false; if (!touched) tab(name, id); };
   const peek = id => { if (!id || id === 'kai' || phase !== 'battle') return; touched = true; if (MATES.includes(id)) tab('minds', id); else tab('foes'); };
@@ -270,6 +278,8 @@
   const keep = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };
   function drawOptions() { $('volume').value = Math.round(FX.volume * 100); $('speed').textContent = `속도 ${FX.speed === 2 ? 2 : 1}배`; }
   $('volume').addEventListener('input', e => { FX.setVolume(e.target.value / 100); keep('party-volume', e.target.value); });
+  let song = keep('party-music') !== 'off'; const drawSong = () => { $('music').textContent = `배경 음악 ${song ? '켜짐' : '꺼짐'}`; }; Music.set(song); drawSong();
+  $('music').addEventListener('click', () => { song = !song; keep('party-music', song ? 'on' : 'off'); Music.set(song); drawSong(); FX.sound('click'); });
   // 그래픽: 자동은 느리면 스스로 낮춘다
   const GFX = { auto: '자동', high: '높음', low: '낮음' }; let gfx = GFX[keep('party-gfx')] ? keep('party-gfx') : 'auto';
   const drawGfx = () => { $('gfx').textContent = `그래픽 ${GFX[gfx]}`; $('gfx').hidden = !GL.quality; }; drawGfx(); if (gfx !== 'auto') GL.quality?.(gfx);
@@ -297,11 +307,11 @@
     await battle(me);
   }
   async function battle(me) {
-    phase = 'battle'; gain = {}; $('fire').hidden = true; scene(R.STAGES[S.stage].key);
+    phase = 'battle'; gain = {}; $('fire').hidden = true; scene(R.STAGES[S.stage].key); tuneUp();
     for (;;) {
       turn = 'kai'; follow('play'); hush(); plots = S.plots || {}; plotting = null; const plan = startPlot(me); drawUnits(); drawMinds(); checkpoint();
       if (R.get(S, 'kai').hp > 0) {
-        say(S.round === 1 ? `<b>${R.STAGES[S.stage].name}</b> 적이 길을 막았다.${S.journey > 1 && !S.stage ? `<br>${S.journey}번째 여행이라 적이 더 강해졌다.` : ''}` : '');
+        say(S.round === 1 ? `<b>${R.STAGES[S.stage].name}</b> 적이 길을 막았다.${S.journey > 1 && !S.stage ? `<br>${S.journey}번째 여행이라 적이 더 강해졌다.` : S.journey === 1 && !S.stage ? '<br>동료의 말은 화면을 누르면 넘어간다.' : ''}` : '');
         drawPlay();
         const id = await new Promise(r => { resolveTurn = r; });
         if (me !== run) return;
@@ -371,7 +381,7 @@
 
   async function finish(me, won, loaded) {
     phase = 'end'; follow('play'); camp = null; turn = null; hush(); if (!loaded) FX.sound(won ? 'win' : 'lose'); if (won && !loaded) R.rest(S);
-    document.body.classList.toggle('lost', !won); scene(won ? 'dawn' : R.STAGES[S.stage].key); drawUnits();
+    document.body.classList.toggle('lost', !won); scene(won ? 'dawn' : R.STAGES[S.stage].key); tuneUp(); drawUnits();
     if (won && !loaded) FX.party();
     say(won ? '<b>승리</b> 재의 용을 물리쳤다.' : '<b>패배</b> 일행이 모두 쓰러졌다.');
     $('play').innerHTML = `<h2>${won ? '여행이 끝났다' : '다시 도전할까?'}</h2><p>${won ? '되찾은 다리를 건너 집으로 돌아간다. 동료들이 이번 여행을 돌아본다.' : '다른 명령을 내리거나 모닥불에서 다른 말을 건네 보자.'}</p>${won ? '<button type="button" class="go" id="again">기억을 안고 다시 떠나기</button> ' : Save.get('stage') ? '<button type="button" class="go" id="retry">이 전투 다시 하기</button> ' : ''}<button type="button" id="start">처음부터 다시</button>${won ? '<p class="thought" style="margin-top:8px">다시 떠나면 동료의 기억, 호감도, 합동기가 이어진다. 대신 적은 더 강해진다.</p>' : ''}`;
