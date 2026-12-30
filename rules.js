@@ -18,10 +18,10 @@
     freeze:  { name: '빙결',       cost: 9, magic: true, cd: 3,  to: 'enemy',   pow: 0.4, note: '그 적이 이번 라운드에 공격하지 못하게 막아 동료를 지킨다' },
     // 합동기: 짝(with)이 살아 있고, 짝의 호감도가 trust 이상일 때만 쓸 수 있다
     // shield 준 피해 중 보호막이 되는 비율, oath 이번 라운드 아군이 받는 피해 감소, shock 이번 라운드 적의 공격 약화
-    duo:     { name: '합동기 방패와 빛', cost: 8, magic: true, cd: 3, to: 'enemy', pow: 2.3, with: 'rina', trust: 38, shield: .35, note: '준 피해의 35%만큼 아군 모두에게 보호막을 씌운다(두 라운드 동안)' },
-    flame:   { name: '합동기 불꽃의 검', cost: 10, magic: true, cd: 3, to: 'enemy', pow: 2.9, with: 'sera', trust: 56, note: '세라의 불꽃을 두른 칼로 벤다' },
-    vow:     { name: '합동기 수호의 맹세', cost: 12, magic: true, cd: 4, to: 'allies', heal: 24, with: 'rina', trust: 80, oath: true, note: '이번 라운드에 아군 모두가 받는 피해를 40% 줄인다' },
-    thunder: { name: '합동기 천둥 도끼', cost: 14, magic: true, cd: 4, to: 'enemies', pow: 1.25, with: 'born', trust: 52, shock: true, note: '이번 라운드에 맞은 적의 공격을 30% 약하게 만들어 동료를 지킨다' },
+    duo:     { name: '합동기 방패와 빛', cost: 8, magic: true, cd: 3, to: 'enemy', pow: 2.3, with: 'rina', trust: 60, shield: .35, note: '준 피해의 35%만큼 아군 모두에게 보호막을 씌운다(두 라운드 동안)' },
+    flame:   { name: '합동기 불꽃의 검', cost: 10, magic: true, cd: 3, to: 'enemy', pow: 2.9, with: 'sera', trust: 70, note: '세라의 불꽃을 두른 칼로 벤다' },
+    vow:     { name: '합동기 수호의 맹세', cost: 12, magic: true, cd: 4, to: 'allies', heal: 24, with: 'rina', trust: 90, oath: true, note: '이번 라운드에 아군 모두가 받는 피해를 40% 줄인다' },
+    thunder: { name: '합동기 천둥 도끼', cost: 14, magic: true, cd: 4, to: 'enemies', pow: 1.25, with: 'born', trust: 65, shock: true, note: '이번 라운드에 맞은 적의 공격을 30% 약하게 만들어 동료를 지킨다' },
     guard:   { name: '방어',       cost: 0,  to: 'self',    note: '자신이 받는 피해만 절반으로 줄이고 MP를 4 회복한다. 동료는 지켜 주지 못한다' },
   };
 
@@ -59,12 +59,15 @@
       { id: 'goblin', name: '고블린 척후병', kind: 'goblin', max: 108, atk: 27, aim: 'weak' } ] },
     { key: 'cave', name: '수정 동굴', ahead: '내일은 수정 동굴로 들어간다. 골렘은 몸이 단단해 칼과 도끼가 잘 안 통하고 마법이 잘 통한다.', foes: [
       { id: 'bat1',   name: '흡혈 박쥐',     kind: 'bat',    max: 86, atk: 24, drain: true, aim: 'weak' },
-      { id: 'golem',  name: '수정 골렘',     kind: 'golem',  max: 235, atk: 42, armor: true, sweep: 0.3, big: true },
+      { id: 'golem',  name: '수정 골렘',     kind: 'golem',  max: 215, atk: 40, armor: true, sweep: 0.3, big: true },
       { id: 'bat2',   name: '찢긴날개 박쥐', kind: 'bat',    max: 86, atk: 24, drain: true, aim: 'healer' } ] },
     { key: 'peak', name: '재의 봉우리', ahead: '내일은 마지막 싸움이다. 재의 봉우리에서 숲과 마을을 태운 용과 맞선다. 용은 불에 강하고 얼음에 약하다.', foes: [
       { id: 'ember',  name: '불씨 정령',     kind: 'ember',  max: 104, atk: 27, fiery: true, aim: 'healer' },
-      { id: 'dragon', name: '재의 용',       kind: 'dragon', max: 465, atk: 52, fiery: true, sweep: 0.45, breath: true, rage: true, big: true } ] },
+      { id: 'dragon', name: '재의 용',       kind: 'dragon', max: 420, atk: 49, fiery: true, sweep: 0.45, breath: true, rage: true, big: true } ] },
   ];
+  // 여행을 거듭할수록 적이 강해진다. 회차마다 체력과 공격력이 이만큼씩 오른다
+  const HARDER = { hp: .05, atk: .02 };
+  const harder = s => ({ hp: 1 + HARDER.hp * (s.journey - 1), atk: 1 + HARDER.atk * (s.journey - 1) });
   const LAST = STAGES.length - 1, POISON = 7;
   // 적의 특징에 따라 기술이 얼마나 통하는지
   const effect = (k, f) => (f.armor && !SKILLS[k].magic ? .5 : 1) * (f.fiery ? { fire: .5, flame: .7, freeze: 2.5 }[k] || 1 : 1);
@@ -77,8 +80,8 @@
     return w + (batchim ? pair[0] : pair[1]);
   }
 
-  function newGame(seed) {
-    const s = { seed: seed || 1, stage: 0, round: 0, potions: 2, order: '', campTalk: {}, duos: {}, foes: [],
+  function newGame(seed, journey = 1) {
+    const s = { seed: seed || 1, journey, stage: 0, round: 0, potions: 2, order: '', campTalk: {}, duos: {}, foes: [],
       party: PARTY.map(p => ({ ...p, side: 'ally', rel: { ...p.rel }, mem: (p.mem || []).map(m => ({ ...m })), hp: p.max, mp: p.mmax })) };
     startStage(s, 0);
     return s;
@@ -94,7 +97,8 @@
       p.level = n + 1; p.max = max; p.atk = Math.round(base.atk * (1 + .06 * n)); if (p.hp > 0) p.hp = Math.min(max, p.hp + Math.max(0, grown));
       p.cd = {}; p.last = ''; p.poison = p.shield = p.shieldFor = 0;
     }
-    s.foes = STAGES[n].foes.map(f => ({ ...f, side: 'foe', hp: f.max }));
+    const k = harder(s);
+    s.foes = STAGES[n].foes.map(f => { const max = Math.round(f.max * k.hp); return { ...f, side: 'foe', max, hp: max, atk: Math.round(f.atk * k.atk) }; });
     startRound(s);
   }
   const all = s => [...s.party, ...s.foes];
@@ -361,7 +365,7 @@
     const at = STAGES.findIndex(st => st.foes.every(f => raw.foes.some(x => x && x.id === f.id))); if (at < 0) return null;
     const num = (v, a, b, d) => typeof v === 'number' && isFinite(v) ? clamp(Math.round(v), a, b) : d;
     const text = v => typeof v === 'string' ? v.slice(0, 160) : '';
-    const s = newGame(num(raw.seed, 0, 4294967295, 1)); startStage(s, at);
+    const s = newGame(num(raw.seed, 0, 4294967295, 1), num(raw.journey, 1, 999, 1)); startStage(s, at);
     const cds = (from, keys) => Object.fromEntries(keys.map(k => [k, num(from?.[k], 0, 9, 0)]));
     for (const p of s.party) {
       const r = raw.party.find(x => x && x.id === p.id); if (!r) return null;
@@ -385,8 +389,8 @@
       f.intent = r.intent?.sweep && f.sweep ? { sweep: true } : { target: (s.party.find(p => p.id === r.intent?.target) || s.party[0]).id };
     }
     s.seed = num(raw.seed, 0, 4294967295, 1); s.round = num(raw.round, 1, 999, 1); s.potions = num(raw.potions, 0, 99, 0);
-    s.journey = num(raw.journey, 1, 999, 1); for (const p of s.party) journeyOf.set(p, s.journey); s.order = text(raw.order).slice(0, 60); 
-    for (const k in SKILLS) if (SKILLS[k].with && (raw.duos?.[k] || k === 'duo' && raw.duo)) s.duos[k] = true; // 예전 저장은 duo 하나뿐
+    for (const p of s.party) journeyOf.set(p, s.journey); s.order = text(raw.order).slice(0, 60); 
+    for (const k in SKILLS) if (SKILLS[k].with && (raw.duos?.[k] || k === 'duo' && raw.duo) && s.party.some(u => u.skills.includes(k) && get(s, SKILLS[k].with).rel[u.id] >= SKILLS[k].trust)) s.duos[k] = true; // 예전 저장은 duo 하나뿐
     for (const p of s.party) if (p.rel) s.campTalk[p.id] = num(raw.campTalk?.[p.id], -8, 4, 0);
     if (raw.plots && raw.plotted === raw.round) {
       s.plotted = s.round; s.plots = {};
@@ -396,8 +400,8 @@
   }
   // 기억, 호감도, 합동기를 안고 새 여행을 시작한다
   function nextJourney(old, seed) {
-    const s = newGame(seed);
-    s.journey = (old.journey || 1) + 1; s.duos = { ...old.duos };
+    const s = newGame(seed, (old.journey || 1) + 1);
+    s.duos = { ...old.duos };
     for (const p of s.party) if (p.rel) {
       const o = get(old, p.id); p.rel = { ...o.rel }; p.mem = o.mem.map(m => ({ ...m }));
       journeyOf.set(p, s.journey - 1);

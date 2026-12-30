@@ -297,7 +297,7 @@
     for (;;) {
       turn = 'kai'; follow('play'); hush(); plots = S.plots || {}; plotting = null; const plan = startPlot(me); drawUnits(); drawMinds(); checkpoint();
       if (R.get(S, 'kai').hp > 0) {
-        say(S.round === 1 ? `<b>${R.STAGES[S.stage].name}</b> 적이 길을 막았다.` : '');
+        say(S.round === 1 ? `<b>${R.STAGES[S.stage].name}</b> 적이 길을 막았다.${S.journey > 1 && !S.stage ? `<br>${S.journey}번째 여행이라 적이 더 강해졌다.` : ''}` : '');
         drawPlay();
         const id = await new Promise(r => { resolveTurn = r; });
         if (me !== run) return;
@@ -369,7 +369,7 @@
     phase = 'end'; follow('play'); camp = null; turn = null; hush(); if (!loaded) FX.sound(won ? 'win' : 'lose'); if (won && !loaded) R.rest(S);
     document.body.classList.toggle('lost', !won); scene(won ? 'dawn' : R.STAGES[S.stage].key); drawUnits();
     say(won ? '<b>승리</b> 재의 용을 물리쳤다.' : '<b>패배</b> 일행이 모두 쓰러졌다.');
-    $('play').innerHTML = `<h2>${won ? '여행이 끝났다' : '다시 도전할까?'}</h2><p>${won ? '되찾은 다리를 건너 집으로 돌아간다. 동료들이 이번 여행을 돌아본다.' : '다른 명령을 내리거나 모닥불에서 다른 말을 건네 보자.'}</p>${won ? '<button type="button" class="go" id="again">기억을 안고 다시 떠나기</button> ' : Save.get('stage') ? '<button type="button" class="go" id="retry">이 전투 다시 하기</button> ' : ''}<button type="button" id="start">처음부터 다시</button>${won ? '<p class="thought" style="margin-top:8px">다시 떠나면 동료의 기억, 호감도, 합동기가 이어진다.</p>' : ''}`;
+    $('play').innerHTML = `<h2>${won ? '여행이 끝났다' : '다시 도전할까?'}</h2><p>${won ? '되찾은 다리를 건너 집으로 돌아간다. 동료들이 이번 여행을 돌아본다.' : '다른 명령을 내리거나 모닥불에서 다른 말을 건네 보자.'}</p>${won ? '<button type="button" class="go" id="again">기억을 안고 다시 떠나기</button> ' : Save.get('stage') ? '<button type="button" class="go" id="retry">이 전투 다시 하기</button> ' : ''}<button type="button" id="start">처음부터 다시</button>${won ? '<p class="thought" style="margin-top:8px">다시 떠나면 동료의 기억, 호감도, 합동기가 이어진다. 대신 적은 더 강해진다.</p>' : ''}`;
     if (!loaded) view = {}; drawMinds(); checkpoint();
     if (won) for (const id of MATES) { if (view[id]?.line) continue; view[id] = { busy: true }; drawMinds(); const r = await Brain.campLine(S, id, true); if (me !== run) return; view[id] = r; drawMinds(); checkpoint(); }
   }
