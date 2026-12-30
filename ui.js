@@ -29,6 +29,8 @@
     : [u.taunt && '도발', u.guard && '방어', u.coverBy && '보호받음'].filter(Boolean).join(' ');
   const unitHtml = u => `<button type="button" class="unit ${u.kind || u.id}${u.big ? ' big' : ''}" data-id="${u.id}" tabindex="-1"><span class="fig"><i class="shade"></i>${Sprites.svg(u.kind || u.id, u.id)}</span><span class="tag"><b>${u.name}</b><span class="bar hpbar"><s></s><i></i><span class="hp"></span></span>${u.mmax ? bar(u.mp, u.mmax, 'mp') : ''}</span><span class="aim"></span></button>`;
   const aimHtml = (u, st) => { const t = u.side === 'foe' && !u.frozen && !plotting && u.hp > 0 && phase === 'battle' && !u.intent.sweep && R.realTarget(S, u); return t ? `${Sprites.face(t.id)}<span>노림</span>` : st ? `<span>${st}</span>` : ''; };
+  // 얼굴 표정: 쓰러짐, 다침, 카이와 친함, 평소
+  const mood = u => u.hp <= 0 ? 'down' : u.hp / u.max < .3 ? 'hurt' : u.rel?.kai >= 70 ? 'joy' : 'norm';
   const el = id => document.querySelector(`.unit[data-id="${id}"]`);
   function drawUnits() {
     document.body.dataset.phase = phase; drawPlots();
@@ -38,7 +40,7 @@
       if ($(box).dataset.key !== key) { $(box).dataset.key = key; $(box).innerHTML = list.map(unitHtml).join(''); }
       for (const u of list) {
         const e = el(u.id), [hp, mp] = e.querySelectorAll('.bar i'), st = status(u);
-        e.classList.toggle('down', u.hp <= 0); e.classList.toggle('frozen', !!u.frozen); e.classList.toggle('low', u.hp > 0 && u.hp / u.max < .3); e.classList.toggle('poisoned', u.side === 'ally' && !!u.poison && u.hp > 0); e.classList.toggle('raging', !!u.raging && u.hp > 0);
+        e.classList.toggle('down', u.hp <= 0); e.classList.toggle('happy', phase === 'end' && !R.live(S.foes).length || phase === 'camp' && (u.id === 'kai' || mood(u) === 'joy')); e.classList.toggle('frozen', !!u.frozen); e.classList.toggle('low', u.hp > 0 && u.hp / u.max < .3); e.classList.toggle('poisoned', u.side === 'ally' && !!u.poison && u.hp > 0); e.classList.toggle('raging', !!u.raging && u.hp > 0);
         e.querySelector('.hp').textContent = `${u.hp}/${u.max}`;
         const aim = e.querySelector('.aim'), want = `${st}|${plotting ? 1 : 0}`; if (aim.dataset.k !== want) { aim.dataset.k = want; aim.innerHTML = aimHtml(u, st); }
         hp.style.width = e.querySelector('.hpbar s').style.width = u.hp / u.max * 100 + '%'; if (mp) mp.style.width = u.mp / u.mmax * 100 + '%';
@@ -53,7 +55,7 @@
     $('turns').setAttribute('aria-label', camping ? '여행길' : '행동 순서');
     if (camping) $('turns').innerHTML = R.STAGES.map((t, i) => { const boss = t.foes.find(f => f.big) || t.foes[0]; return `<li class="${i <= S.stage ? 'done' : i === S.stage + 1 ? 'now' : ''}" title="${t.name}">${Sprites.face(boss.kind, boss.id)}<span>${t.name}${i <= S.stage ? ' 지나옴' : i === S.stage + 1 ? ' 다음' : ''}</span></li>`; }).join('');
     if (!show) return;
-    $('turns').innerHTML = [...S.party, { id: 'foes', name: '적', hp: 1 }].map(u => `<li class="${turn === u.id ? 'now' : ''} ${u.hp <= 0 ? 'out' : ''}" title="${u.name}">${u.id === 'foes' ? Sprites.icon('foes') : Sprites.face(u.id)}<span>${u.name}</span></li>`).join('');
+    $('turns').innerHTML = [...S.party, { id: 'foes', name: '적', hp: 1 }].map(u => `<li class="${turn === u.id ? 'now' : ''} ${u.hp <= 0 ? 'out' : ''}" title="${u.name}">${u.id === 'foes' ? Sprites.icon('foes') : Sprites.face(u.id, u.id, mood(u))}<span>${u.name}</span></li>`).join('');
   }
   // 말풍선과 생각 풍선
   function bubble(id, text, think) {
@@ -88,7 +90,7 @@
     const at = [$('minds').scrollLeft, ...[...$('minds').children].map(c => c.scrollTop)];
     $('minds').innerHTML = MATES.map(id => {
       const u = R.get(S, id), v = view[id] || {}, name = k => R.get(S, k).name;
-      return `<article class="mind ${id} ${turn === id ? 'now' : ''} ${camp && camp.who === id ? 'sel' : ''}" id="mind-${id}"><header>${Sprites.face(id)}<h3>${u.name}<small>${u.job}${u.hp <= 0 ? ', 쓰러짐' : ''}</small></h3></header>
+      return `<article class="mind ${id} ${turn === id ? 'now' : ''} ${camp && camp.who === id ? 'sel' : ''}" id="mind-${id}"><header>${Sprites.face(id, id, mood(u))}<h3>${u.name}<small>${u.job}${u.hp <= 0 ? ', 쓰러짐' : ''}</small></h3></header>
         ${v.busy ? '<p class="thought dots">생각하는 중</p>' : v.line ? `<p class="line">“${esc(v.line)}”</p>` : '<p class="thought">차례를 기다리고 있다.</p>'}
         ${v.thought && !v.busy ? `<p class="thought">속마음: ${esc(v.thought)}</p>` : ''}
         ${v.by && !v.busy ? `<div class="meta"><span class="${v.by}">${v.by === 'ai' ? 'AI 판단' : '기본 행동'}</span>${v.label ? `<span>${esc(v.label)}</span>` : ''}${v.refuse ? '<span class="no">명령 거부</span>' : ''}${v.ms ? `<span>${(v.ms / 1000).toFixed(1)}초</span>` : ''}${v.error ? `<span>${esc(v.error)}</span>` : ''}${v.delta ? `<span>호감 ${v.delta > 0 ? '+' : ''}${v.delta}</span>` : ''}</div>` : ''}
@@ -131,6 +133,7 @@
       for (const e of hits) {
         const u = el(e.to), big = e.crit || ['smash', 'crush', 'duo', 'fire'].includes(act.skill) || R.get(S, act.from).big;
         pop(e, u);
+        if (e.type === 'heal' && !foe) FX.mood(u, 'glad', 1400);
         if (e.type === 'dmg') { FX.hurt(u, foe ? -1 : 1, big); if (e.crit) FX.sound('crit'); loud = e.block ? 'clang' : loud === 'clang' ? loud : big ? 'heavy' : 'hit'; }
         log(`  ${R.get(S, e.to).name} ${e.type === 'heal' ? '회복' : '피해'} ${e.n}${e.crit ? ' (치명타)' : ''}`);
       }
@@ -326,13 +329,13 @@
   }
   function drawCampScene() { follow('play'); scene('camp'); $('fire').innerHTML = FIRE; $('fire').hidden = false; drawUnits(); drawCamp(); drawMinds(); }
   function drawCamp() {
-    $('play').innerHTML = `<h2>모닥불 앞에서</h2><div class="chips" style="margin:0 0 8px">${MATES.map(id => `<button type="button" data-talk="${id}" aria-pressed="${camp.who === id}">${Sprites.face(id)}${R.get(S, id).name}</button>`).join('')}</div>
+    $('play').innerHTML = `<h2>모닥불 앞에서</h2><div class="chips" style="margin:0 0 8px">${MATES.map(id => `<button type="button" data-talk="${id}" aria-pressed="${camp.who === id}">${Sprites.face(id, id, mood(R.get(S, id)))}${R.get(S, id).name}</button>`).join('')}</div>
       <ul class="chat" id="chat"></ul><form id="talkform"><label for="talk">${R.get(S, camp.who).name}에게 할 말</label><div class="say"><input id="talk" maxlength="80" autocomplete="off" placeholder="예: 아까는 고마웠어"><button>말하기</button></div></form>
       <p style="margin-top:12px"><button type="button" class="go" id="leave">다음: ${R.STAGES[S.stage + 1].name}</button></p>`;
     drawCampLog();
     $('talkform').addEventListener('submit', talk);
   }
-  function drawCampLog() { const c = $('chat'); if (!c) return; c.innerHTML = camp.talks[camp.who].map(t => { const me = t.who === '카이'; return `<li class="${me ? 'me' : ''}">${Sprites.face(me ? 'kai' : camp.who)}<p><b>${esc(t.who)}</b> ${esc(t.text)}</p></li>`; }).join('') + (view[camp.who]?.busy ? '<li><p class="dots">생각하는 중</p></li>' : ''); $('allies').querySelectorAll('.unit').forEach(u => u.classList.toggle('talking', u.dataset.id === camp.who)); c.scrollTop = 1e6; }
+  function drawCampLog() { const c = $('chat'); if (!c) return; c.innerHTML = camp.talks[camp.who].map(t => { const me = t.who === '카이'; return `<li class="${me ? 'me' : ''}">${me ? Sprites.face('kai') : Sprites.face(camp.who, camp.who, mood(R.get(S, camp.who)))}<p><b>${esc(t.who)}</b> ${esc(t.text)}</p></li>`; }).join('') + (view[camp.who]?.busy ? '<li><p class="dots">생각하는 중</p></li>' : ''); $('allies').querySelectorAll('.unit').forEach(u => u.classList.toggle('talking', u.dataset.id === camp.who)); c.scrollTop = 1e6; }
   async function talk(e) {
     e.preventDefault();
     const text = $('talk').value.trim(), id = camp.who, me = run; if (!text || view[id]?.busy) return;

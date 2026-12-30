@@ -112,7 +112,7 @@ window.FX = (() => {
   // 달려가 때리고 돌아온다. 맞는 순간 impact()를 부른다.
   async function melee(from, to, heavy, impact) {
     const a = spot(from), b = spot(to), side = from.closest('#foes') ? -1 : 1, rows = Math.abs(b.y - a.y) > a.w * .8; // 폰에서는 적과 아군이 위아래 줄에 선다
-    const dx = b.x - a.x - side * (a.w + b.w) * (rows ? .26 : .36), dy = (b.y - a.y) * (rows ? 3 : 1);
+    const dx = Math.max(a.w * .34, b.x - side * (a.w + b.w) * (rows ? .26 : .36)) - a.x, dy = (b.y - a.y) * (rows ? 3 : 1);
     const s = pic(from), hold = { fill: 'forwards' }; from.style.zIndex = 3;
     anim(s, [{ transform: 'none' }, { transform: `translateX(${-side * 16}px) rotate(${-side * 7}deg)` }], heavy ? 240 : 130, hold);
     arm(from, [0, side * -75], heavy ? 240 : 130); await wait(heavy ? 250 : 135);
@@ -128,7 +128,13 @@ window.FX = (() => {
     anim(pic(from), [{ transform: 'none' }, { transform: 'translateY(-12px)' }, { transform: 'none' }], 480); await wait(300);
   }
   // skill 하나를 보여 준다. to = 대상 요소들
+  // 잠깐 짓는 표정: ouch 아픔, glad 기쁨
+  fx.mood = (e, cls, ms) => { clearTimeout(e['t' + cls]); e.classList.add(cls); e['t' + cls] = setTimeout(() => e.classList.remove(cls), ms / fx.speed); };
   fx.play = async (skill, from, to, impact) => {
+    from.classList.add('acting');
+    try { return await act(skill, from, to, impact); } finally { from.classList.remove('acting'); }
+  };
+  const act = async (skill, from, to, impact) => {
     const first = to[0] || from;
     switch (skill) {
       case 'slash': case 'axe': return melee(from, first, false, () => { slash(first); impact(); });
@@ -153,6 +159,7 @@ window.FX = (() => {
     }
   };
   fx.hurt = (e, side, big) => {
+    fx.mood(e, 'ouch', big ? 1100 : 800);
     anim(pic(e), [{ transform: 'none', filter: 'brightness(2.6)' }, { transform: `translateX(${side * (big ? 24 : 13)}px) rotate(${side * (big ? 8 : 4)}deg)`, filter: 'brightness(1)' }, { transform: 'none', filter: 'none' }], big ? 380 : 270);
     burst(e, 'spark', big ? 10 : 6, 9);
   };

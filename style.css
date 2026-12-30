@@ -47,7 +47,20 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 .unit:nth-child(2) .fig svg{animation-delay:-.9s}.unit:nth-child(3) .fig svg{animation-delay:-1.7s}.unit:nth-child(4) .fig svg{animation-delay:-2.3s}
 #foes .fig svg{height:clamp(62px,23.500cqh,138px)}#foes .big .fig svg{height:clamp(80px,29.500cqh,176px);width:116%;margin:0 -8%}
 @keyframes breathe{50%{transform:scale(1.012,.978)}}
-.arm{transform-origin:80px 88px}.shaman .arm{transform-origin:40px 94px}.goblin .arm{transform-origin:46px 96px}.troll .arm{transform-origin:40px 100px}
+/* 캐릭터마다 다른 숨쉬기: 카이는 들썩, 리나는 갸웃, 보른은 묵직, 세라는 둥실 */
+.kai .fig svg{animation:bounce 1.7s ease-in-out infinite}@keyframes bounce{50%{transform:translateY(1px) scale(1.02,.965)}}
+.rina .fig svg{animation:sway 3.4s ease-in-out infinite}@keyframes sway{0%,100%{transform:rotate(-1.600deg)}50%{transform:rotate(1.600deg) scale(1,.99)}}
+.born .fig svg{animation:heave 3.6s ease-in-out infinite}@keyframes heave{50%{transform:scale(1.03,.982)}}
+.sera .fig svg{animation:hover 3s ease-in-out infinite}@keyframes hover{0%,100%{transform:translateY(-1%)}50%{transform:translateY(-6%)}}.sera .shade{transform:scale(.8);opacity:.75}
+#allies .kai .fig svg{left:4px}#allies .sera .fig svg{left:-3px}
+/* 표정: 아래에 적힌 것일수록 먼저다 */
+.ex{display:none}.ex-norm,.f-joy .ex-joy,.f-hurt .ex-hurt,.f-act .ex-act,.f-down .ex-down{display:inline}.f-joy .ex-norm,.f-hurt .ex-norm,.f-act .ex-norm,.f-down .ex-norm{display:none}
+.unit.low .ex{display:none}.unit.low .ex-hurt{display:inline}
+:is(.unit.glad,.unit.happy) .ex{display:none}:is(.unit.glad,.unit.happy) .ex-joy{display:inline}
+.unit.acting .ex{display:none}.unit.acting .ex-act{display:inline}
+.unit.ouch .ex{display:none}.unit.ouch .ex-hurt{display:inline}
+.unit.down .ex{display:none}.unit.down .ex-down{display:inline}
+.arm{transform-origin:80px 88px}.rina .arm{transform-origin:64px 88px}.born .arm{transform-origin:94px 92px}.shaman .arm{transform-origin:40px 94px}.goblin .arm{transform-origin:46px 96px}.troll .arm{transform-origin:40px 100px}
 .tag{display:block;position:relative;z-index:1;margin-top:3px;padding:0 3px}
 .tag b{display:block;font:400 14px/1.15 var(--big);white-space:nowrap;text-shadow:0 1.5px 0 var(--out),0 0 4px var(--out),0 0 3px var(--out)}
 .bar{position:relative;display:block;height:8px;border-radius:9px;background:#0d0620;overflow:hidden}
@@ -125,7 +138,6 @@ h1 span::before{content:attr(data-t);content:attr(data-t)/'';position:absolute;i
 [data-phase=title] #allies{left:0;right:0;bottom:29%;height:0}
 [data-phase=title] .unit{position:absolute;bottom:0;max-width:none;width:54%}[data-phase=title] .unit .fig svg{width:100%;margin:0;height:auto}
 [data-phase=title] .kai{left:23%;bottom:-6cqh;z-index:4;width:60%}[data-phase=title] .rina{left:-7%;bottom:-1cqh;z-index:3}[data-phase=title] .born{left:52%;bottom:0;z-index:2;width:58%}[data-phase=title] .sera{left:18%;bottom:12cqh;z-index:1;width:56%}
-[data-phase=title] .rina .fig{transform:scaleX(-1)}
 
 /* ---- 아래 조작판 ---- */
 #desk,#logbox{flex:none;position:relative;height:var(--desk);background:linear-gradient(#34225f,#1b1038 70%);border-top:3px solid var(--gold);box-shadow:0 -3px 0 var(--out),inset 0 3px 0 #ffffff1f;z-index:9}
