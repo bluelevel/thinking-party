@@ -1,7 +1,7 @@
 // WebGL 캐릭터: 모두 구워지는지, 그래픽 장치가 끊겼다 돌아와도 그려지는지, 꺼지면 원래 그림이 보이는지
 const { chromium } = require('playwright'), path = require('path');
 (async () => {
-  const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: 375, height: 553 } }), errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => /굽기 실패|끔|없음/.test(m.text()) && errs.push(m.text()));
+  const b = await chromium.launch({ args: ['--allow-file-access-from-files', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: 375, height: 553 } }), errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => /굽기 실패|끔|없음/.test(m.text()) && errs.push(m.text()));
   const ok = (n, v) => console.log(v ? 'O' : 'X', n);
   await p.addInitScript(() => { const f = HTMLCanvasElement.prototype.getContext; window.ctxs = []; HTMLCanvasElement.prototype.getContext = function (k, ...a) { const c = f.call(this, k, ...a); if (k === 'webgl2' && c) ctxs.push(c); return c; }; });
   await p.goto('file://' + path.resolve(__dirname, '..') + '/index.html'); await p.click('#start'); await p.waitForSelector('[data-skill]');

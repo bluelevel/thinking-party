@@ -57,7 +57,7 @@ async function foes(b) { // 적 탭의 특징 설명
   await p.screenshot({ path: `${S}/five-foes.png` });
 }
 (async () => {
-  const b = await chromium.launch();
+  const b = await chromium.launch({ args: ['--allow-file-access-from-files'] });
   const run = (n, f) => f.catch(e => console.log(n, 'FAIL', e.message.slice(0, 200)));
   await Promise.all([run('a', journey(b, 412, 840, 'a')), run('b', journey(b, 375, 553, 'b')), run('old', old(b)), run('win', win(b)), run('foes', foes(b))]);
   await b.close();
