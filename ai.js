@@ -145,6 +145,7 @@ JSON으로 답하라: thought(남에게 말하지 않는 솔직한 속마음, �
     } catch (e) {
       const status = e.customErrorData && e.customErrorData.status;
       console.warn('Gemini 응답 실패', status || '', e.message);
+      if (status === 429 && /overloaded/i.test(e.message)) { link.rest = Date.now() + 8000; throw new Error('AI가 붐벼 잠시 쉼'); } // 사용량과 무관하게 구글이 붐빌 때
       if (status === 429) { link.rest = Date.now() + (tired++ ? 600000 : 60000); throw new Error('AI 사용량을 넘겨 잠시 쉼'); }
       if ([400, 401, 403, 404].includes(status) || e.code === 'api-not-enabled') { link.on = false; link.error = `연결 거절 ${status || ''}`.trim(); throw new Error('AI 연결 거절'); }
       throw new Error(e instanceof SyntaxError ? 'AI 답을 읽지 못함' : 'AI 응답 없음');

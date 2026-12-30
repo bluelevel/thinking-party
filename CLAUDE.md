@@ -3,7 +3,7 @@
 - 실행 주소: https://bluelevel.github.io/thinking-party/ (GitHub Pages, main 브랜치)
 - 폰 세로 화면만 기준으로 만든다 (안드로이드 크롬, iOS 사파리). PC판은 2026-12-29부터 하지 않기로 했다. pc/ 폴더는 옛것으로 남아 있을 뿐이다
 - 합법 행동·피해·호감도는 rules.js가 정하고, AI는 그중에서 고르고 말만 한다. AI가 없으면 ai.js의 기본 행동(fallback)으로 움직인다
-- AI 연결 순서는 내장 AI(PC) → Claude(링크판) → Gemini(폰). Gemini는 Firebase 프로젝트 ai-game-studio-5d7d6(슬라임 파티와 공용)의 AI Logic, App Check(reCAPTCHA Enterprise) 필수. gemini.js의 siteKey가 비면 쓰지 않는다. 비밀 키는 저장소에 넣지 않는다
+- AI 연결 순서는 내장 AI(PC) → Claude(링크판) → Gemini(폰). Gemini는 Firebase 프로젝트 ai-game-studio-5d7d6(슬라임 파티와 공용)의 AI Logic, App Check(reCAPTCHA Enterprise) 필수. gemini.js의 siteKey가 비면 쓰지 않는다. 2026-12-30부터 켜져 있다. 응답은 1~8초로 들쭉날쭉하고 9초를 넘기면 저장된 행동을 쓴다. 욕설이 섞인 답은 버린다(ai.js RUDE). 비밀 키는 저장소에 넣지 않는다
 - 스테이지는 rules.js의 STAGES 배열이 전부다. 추가하려면 STAGES 한 칸, scenery.js 장면(key와 같은 이름), sprites.js 그림(kind), ai.js의 FOES와 FOE_TALK 또는 GRUNT를 넣는다. 적 id는 스테이지끼리 겹치면 안 된다(저장이 적 id로 스테이지를 찾는다). 난이도는 기본 행동끼리 모의 전투로 완주 85~90%에 맞춘다
 - 동료 넷은 자세와 표정이 서로 확실히 달라야 한다(카이 돌격, 리나 지팡이를 안음, 보른 도끼를 메고 허리에 손, 세라 떠 있는 책에 앉음). 표정은 sprites.js의 ex()로 norm, act, hurt, joy, down 다섯 가지를 그리고 style.css가 상황에 맞는 하나를 보여 준다
 - 호감도는 천천히 오르게 한다(사용자 요청). 대신 맞아 주기 +5, 위급할 때 치료 +3, 승리 +2, 모닥불마다 최대 +4. 합동기는 어렵게 풀린다(사용자 요청): 불꽃의 검과 수호의 맹세는 대화를 많이 하면 첫 여행 막바지, 천둥 도끼는 2회차, 방패와 빛은 2~3회차가 기준이다. 적은 회차마다 강해지고(rules.js의 HARDER), 완주 비율은 1회차가 가장 높고 회차마다 떨어져야 한다(1회차 약 95%, 5회차 약 60%, 8회차 약 40%)
