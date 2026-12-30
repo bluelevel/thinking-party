@@ -6,6 +6,7 @@
 - AI 연결 순서는 내장 AI(PC) → Claude(링크판) → Gemini(폰). Gemini는 Firebase 프로젝트 ai-game-studio-5d7d6(슬라임 파티와 공용)의 AI Logic, App Check(reCAPTCHA Enterprise) 필수. gemini.js의 siteKey가 비면 쓰지 않는다. 비밀 키는 저장소에 넣지 않는다
 - 스테이지는 rules.js의 STAGES 배열이 전부다. 추가하려면 STAGES 한 칸, scenery.js 장면(key와 같은 이름), sprites.js 그림(kind), ai.js의 FOES와 FOE_TALK 또는 GRUNT를 넣는다. 적 id는 스테이지끼리 겹치면 안 된다(저장이 적 id로 스테이지를 찾는다). 난이도는 기본 행동끼리 모의 전투로 완주 85~90%에 맞춘다
 - 동료 넷은 자세와 표정이 서로 확실히 달라야 한다(카이 돌격, 리나 지팡이를 안음, 보른 도끼를 메고 허리에 손, 세라 떠 있는 책에 앉음). 표정은 sprites.js의 ex()로 norm, act, hurt, joy, down 다섯 가지를 그리고 style.css가 상황에 맞는 하나를 보여 준다
+- 호감도는 천천히 오르게 한다(사용자 요청). 대신 맞아 주기 +5, 위급할 때 치료 +3, 승리 +2, 모닥불마다 최대 +4. 첫 여행에서 불꽃의 검은 3스테이지, 천둥 도끼는 4스테이지, 나머지는 4~5스테이지쯤 풀리는 것이 기준이다
 - 화면은 스크롤 없는 한 화면 + 아래 탭(ui.js의 tab). 그림은 이미지 파일 없이 sprites.js(캐릭터, 아이콘)와 scenery.js(배경)가 SVG로 그린다. 빛은 오른쪽 위, 외곽선은 짙은 자주색으로 통일한다. 폭 412px와 작은 아이폰 375x553에서 확인한다
 - 파일을 추가하면 sw.js의 FILES에 넣고 CACHE 숫자를 올린다. 캐시와 localStorage는 bluelevel.github.io의 다른 게임과 함께 쓰므로 이름 앞에 thinking-party-, party- 를 붙인다
 - 답변은 한국어로, 짧고 핵심만

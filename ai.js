@@ -61,8 +61,8 @@ ${memo(u)}`;
   };
   function battlePrompt(s, id) {
     const u = get(s, id), pct = x => Math.round(x.hp / x.max * 100);
-    const state = x => x.hp <= 0 ? '쓰러짐' : `HP ${x.hp}/${x.max}${pct(x) < 35 ? ' (위험)' : ''}${x.poison ? ' (독에 걸림, 치유하면 풀림)' : ''}`;
-    const trait = f => [f.armor && '몸이 단단해 칼과 도끼는 절반만 통하고 마법은 잘 통함', f.fiery && '불에 강하고 얼음에 약함', f.poison && '맞으면 독에 걸림', f.drain && '물어서 피를 빨아 회복함', f.raging && '분노해서 더 세짐'].filter(Boolean).map(t => `, ${t}`).join('');
+    const state = x => x.hp <= 0 ? '쓰러짐' : `HP ${x.hp}/${x.max}${pct(x) < 35 ? ' (위험)' : ''}${x.poison ? ' (독에 걸림, 치유하면 풀림)' : ''}${x.shield ? `, 보호막 ${x.shield}` : ''}`;
+    const trait = f => [f.armor && '몸이 단단해 칼과 도끼는 절반만 통하고 마법은 잘 통함', f.fiery && '불에 강하고 얼음에 약함', f.poison && '맞으면 독에 걸림', f.drain && '물어서 피를 빨아 회복함', f.raging && '분노해서 더 세짐', f.shocked && '번개에 맞아 공격이 약해짐'].filter(Boolean).map(t => `, ${t}`).join('');
     const foe = f => {
       const t = !f.intent.sweep && R.realTarget(s, f);
       return `- ${f.name}: HP ${f.hp}/${f.max}, ` + (f.frozen ? '얼어붙어 못 움직임' : t ? `${t.id === id ? '너' : josa(t.name, '을를')}${t.id === id ? '를' : ''} 노리는 중` : f.breath ? '모두에게 불숨을 뿜으려는 중' : '전체 공격 준비 중') + trait(f);
@@ -171,12 +171,18 @@ JSON으로 답하라: thought(남에게 말하지 않는 솔직한 속마음, �
     axe: ['으랏차! 어디 한번 버텨 보시지!', '하! 간지럽지도 않냐?', '내 도끼가 배고프시단다!'],
     crush: ['이건 좀 아플 거다, 으라차차!', '허리 나가도 책임 못 진다! 으랏차!'],
     taunt: ['야, 이 털북숭이들아! 나랑 놀자고!', '이봐, 못난이! 상대는 이쪽이다!', '내 뒤로 숨어! 여긴 안 뚫린다!'],
+    thunder: ['보른, 도끼 들어. ...내 번개니까 떨어뜨리지 마.', '하늘 봐, 아저씨. 한 방에 간다.'],
     duo: ['꼬맹이, 박자 맞춰! 하나, 둘, 으랏차!', '우리 꼬맹이 빛 좀 빌리자고!'],
     fire: ['하아... 귀찮으니까 그냥 타 줄래?', '어머, 추워 보이길래.', '우리 애들 건드린 값이야. ...방금 건 못 들은 걸로 해.'],
     bolt: ['줄 서 봐. 한 번에 끝내 줄게.', '하나씩 상대하기 귀찮거든.'],
     freeze: ['쉿. 거기서 머리 좀 식히고 있어.', '딱히 지켜 준 거 아니거든? 저게 거슬렸을 뿐이야.'],
     spark: ['이 정도면 충분하지 않아?', '휴... 오늘은 이걸로 봐줘.'],
     guard: { rina: ['으으, 저 없는 셈 쳐 주세요...!', '숨 좀, 숨 좀 고를게요!'], born: ['쳇, 허리 좀 펴고 하자.', '도망치는 거 아니다! 쉬는 거다!'], sera: ['잠깐 쉴래. 깨우지 마.', '하아... 커피 마시고 싶다.'] },
+  };
+  // 카이가 합동기를 쓸 때 짝이 하는 말
+  const MATE = {
+    flame: ['칼 이리 내. 태워 줄게. ...데지나 마.', '한 번만이야. 제대로 휘둘러, 바보야.', '내 불꽃, 아까운 데 쓰지 마.'],
+    vow: ['네! 저랑 카이가 다 지킬게요!', '아무도 안 다치게... 약속이에요!', '같이 빌어요! 하나, 둘!'],
   };
   const pick = a => a[Math.floor(Math.random() * a.length)];
   function readOrder(s, id) { // 명령 문장에서 뜻만 대충 읽는다
@@ -207,10 +213,11 @@ JSON으로 답하라: thought(남에게 말하지 않는 솔직한 속마음, �
       const frail = aimed.some(f => ['rina', 'sera'].includes(f.intent.target) && get(s, f.intent.target).hp < 45);
       if ((o.guard || frail || aimed.length >= 2 && ratio < 0.5) && u.hp > 30) go(has('taunt'), '저 녀석들 다치는 꼴은 죽어도 못 본다.');
       if (u.hp < 25) go(has('guard'), '젠장, 숨 좀 돌리자.');
-      go(has('duo', weak.id), '리나, 이번엔 같이 간다.');
+      go(has('duo', weak.id), '때리는 만큼 다 같이 막는다. 리나, 가자.');
       if (u.hp > 40) go(has('crush', weak.id));
       go(has('axe', weak.id));
     } else {
+      if ((live(s.foes).length >= 2 || ratio < 0.6) && !o.foe) go(has('thunder'), '보른 도끼에 번개를 실으면 놈들 기세가 꺾여. ...덜 다치겠지.');
       if (live(s.foes).length >= 3 && !o.foe) go(has('bolt'), '셋이 모여 있어. 한 번에 치는 게 이득이야.');
       if ((ratio < 0.4 || o.guard) && strong) go(has('freeze', strong.id), '저러다 정말 다치겠어. ...내가 막아야지.');
       const cold = live(s.foes).filter(f => f.fiery && !f.frozen).sort((a, b) => b.atk - a.atk)[0];
@@ -316,7 +323,7 @@ JSON으로 답하라: line(대사 한두 문장, 쉰 자 안팎으로 짧게)`, 
     return { line: wrap[id], by: 'rule' };
   }
   // 성격에 빠진 채로는 평범한 말도 욕으로 듣는다. 그래서 말의 종류는 성격 없이 따로 판정하고, 점수는 여기서 정한다.
-  const FEEL = { '욕설이나 무시': -5, '비난이나 불평': -3, '일상적인 말이나 질문': 0, '칭찬이나 위로': 3, '감사나 사과': 4 };
+  const FEEL = { '욕설이나 무시': -5, '비난이나 불평': -3, '일상적인 말이나 질문': 0, '칭찬이나 위로': 2, '감사나 사과': 3 };
   async function judge(text) {
     const j = await ask(null, `예시:
 "너 진짜 쓸모없다" → 욕설이나 무시
@@ -356,6 +363,7 @@ JSON으로 답하라: heard(카이가 한 말의 뜻을 짧게), line(${u.name}�
     return { line: say[id][Math.sign(f) + 1], feeling: f, by: 'rule' };
   }
 
-  root.Brain = { judge, plot, foePrompt, link, connectAny, hasGemini, connect, connectClaude, decide, fallback, campLine, campReply, orderFor, relWord, battlePrompt, systemPrompt };
+  const mateLine = k => MATE[k] && pick(MATE[k]);
+  root.Brain = { mateLine, judge, plot, foePrompt, link, connectAny, hasGemini, connect, connectClaude, decide, fallback, campLine, campReply, orderFor, relWord, battlePrompt, systemPrompt };
   if (typeof module !== 'undefined') module.exports = root.Brain;
 })(typeof window !== 'undefined' ? window : globalThis);

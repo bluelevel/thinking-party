@@ -7,7 +7,8 @@
   const wait = FX.wait;
   const MATES = ['rina', 'born', 'sera'];
   const SHORT = { slash: '기본 공격', smash: '큰 피해', cover: '대신 맞기', potion: 'HP +40', guard: '피해 절반' };
-  const TIPS = { slash: '기본 공격', smash: '큰 피해', cover: '동료가 맞을 공격을 대신 받음', potion: 'HP 40 회복', guard: '피해 절반, MP 4 회복' };
+  const isDuo = k => !!(R.SKILLS[k] && R.SKILLS[k].with), short = k => R.SKILLS[k].name.replace('합동기 ', '');
+  const TIPS = { slash: '기본 공격', smash: '큰 피해', cover: '동료가 맞을 공격을 대신 받음', potion: 'HP 40 회복', guard: '피해 절반, MP 4 회복', flame: '세라의 불꽃을 칼에 둘러 적 하나에게 아주 큰 피해', vow: '모두 HP 24 회복, 이번 라운드에 받는 피해 40% 감소' };
   const ORDERS = ['알아서 해', '한 놈만 집중 공격해', '치료를 우선해', '방어하면서 버텨'];
 
   let S, phase = 'title', turn = null, saved = null, view = {}, camp = null, run = 0;
@@ -40,8 +41,8 @@
       if ($(box).dataset.key !== key) { $(box).dataset.key = key; $(box).innerHTML = list.map(unitHtml).join(''); }
       for (const u of list) {
         const e = el(u.id), [hp, mp] = e.querySelectorAll('.bar i'), st = status(u);
-        e.classList.toggle('down', u.hp <= 0); e.classList.toggle('happy', phase === 'end' && !R.live(S.foes).length || phase === 'camp' && (u.id === 'kai' || mood(u) === 'joy')); e.classList.toggle('frozen', !!u.frozen); e.classList.toggle('low', u.hp > 0 && u.hp / u.max < .3); e.classList.toggle('poisoned', u.side === 'ally' && !!u.poison && u.hp > 0); e.classList.toggle('raging', !!u.raging && u.hp > 0);
-        e.querySelector('.hp').textContent = `${u.hp}/${u.max}`;
+        e.classList.toggle('down', u.hp <= 0); e.classList.toggle('happy', phase === 'end' && !R.live(S.foes).length || phase === 'camp' && (u.id === 'kai' || mood(u) === 'joy')); e.classList.toggle('frozen', !!u.frozen); e.classList.toggle('low', u.hp > 0 && u.hp / u.max < .3); e.classList.toggle('poisoned', u.side === 'ally' && !!u.poison && u.hp > 0); e.classList.toggle('shielded', !!u.shield && u.hp > 0); e.classList.toggle('oath', !!u.oath && u.hp > 0); e.classList.toggle('shocked', !!u.shocked && u.hp > 0); e.classList.toggle('raging', !!u.raging && u.hp > 0);
+        e.querySelector('.hp').innerHTML = `${u.hp}/${u.max}${u.shield && u.hp > 0 ? ` <em>+${u.shield}</em>` : ''}`;
         const aim = e.querySelector('.aim'), want = `${st}|${plotting ? 1 : 0}`; if (aim.dataset.k !== want) { aim.dataset.k = want; aim.innerHTML = aimHtml(u, st); }
         hp.style.width = e.querySelector('.hpbar s').style.width = u.hp / u.max * 100 + '%'; if (mp) mp.style.width = u.mp / u.mmax * 100 + '%';
         e.setAttribute('aria-label', `${u.name} 체력 ${u.hp}/${u.max} ${st}`);
@@ -70,7 +71,7 @@
   const chips = u => `<div class="cds" aria-label="기술 쿨타임">${u.skills.map(k => {
     const sk = R.SKILLS[k], n = R.cooling(u, k), locked = !R.duoReady(S, u, k), poor = u.mp < sk.cost;
     if (!sk.cd) return '';
-    const why = locked ? (R.get(S, sk.with).hp > 0 ? `리나 호감 ${sk.trust}부터` : '리나가 쓰러짐') : n ? `${n}라운드 뒤` : poor ? 'MP 부족' : '준비됨';
+    const why = locked ? (R.get(S, sk.with).hp > 0 ? `${R.get(S, sk.with).name} 호감 ${sk.trust}부터` : `${R.josa(R.get(S, sk.with).name, '이가')} 쓰러짐`) : n ? `${n}라운드 뒤` : poor ? 'MP 부족' : '준비됨';
     return `<span class="${locked ? 'lock' : n ? 'cool' : poor ? 'poor' : 'ready'}" title="${sk.name}: ${why}">${Sprites.icon(k)}${sk.name.replace('합동기 ', '')}${locked ? `: ${why}` : n ? ` <b>${n}</b>` : ''}</span>`;
   }).join('')}</div>`;
   const memLi = (u, m) => `<li class="${R.precious(m) ? 'gem' : ''}">${esc(R.recall(u, m))}</li>`;
@@ -112,7 +113,8 @@
   function pop(e, u) {
     const p = document.createElement('span');
     p.className = `pop ${e.type === 'heal' ? 'heal' : ''} ${e.crit ? 'crit' : ''} ${e.poison ? 'poison' : ''}`;
-    p.innerHTML = `${e.type === 'heal' ? '+' : ''}${e.n}${e.crit ? '<small>치명타!</small>' : e.block ? '<small>막음</small>' : ''}`;
+    if (e.type === 'shield' || e.soak && !e.n) p.classList.add('guarded');
+    p.innerHTML = e.type === 'shield' ? `${e.n}<small>보호막</small>` : e.soak && !e.n ? `${e.soak}<small>보호막이 막음</small>` : `${e.type === 'heal' ? '+' : ''}${e.n}${e.crit ? '<small>치명타!</small>' : e.soak ? `<small>보호막 -${e.soak}</small>` : e.block ? '<small>막음</small>' : ''}`;
     u.append(p); setTimeout(() => p.remove(), 1100);
   }
   // 규칙이 만든 사건 목록을 움직임, 소리, 숫자로 보여 준다
@@ -120,28 +122,39 @@
   const alive = me => { if (me !== run) throw STALE; };
   // 진행 중에 다른 저장을 불러오면 옛 진행은 여기서 조용히 멈춘다
   const go = job => job.catch(e => { if (e !== STALE) throw e; });
+  // 합동기 컷인: 두 사람의 얼굴과 기술 이름이 화면을 가로지른다
+  async function cutin(k, a, b) {
+    const n = document.createElement('div'); n.className = `cutin c-${k}`;
+    n.innerHTML = `<span class="l">${Sprites.face(a, a, 'act')}</span><p><small>합동기</small><strong>${short(k)}</strong></p><span class="r">${Sprites.face(b, b, 'act')}</span>`;
+    $('stage').append(n); FX.sound('duo'); setTimeout(() => n.remove(), 1300 / FX.speed); await wait(1150);
+  }
   async function show(ev, line) {
     const me = run;
-    const act = ev.find(e => e.type === 'act'), hits = ev.filter(e => e.n), foe = S.foes.some(f => f.id === act.from);
+    const act = ev.find(e => e.type === 'act'), hits = ev.filter(e => e.n || e.soak), foe = S.foes.some(f => f.id === act.from);
     log(act.text + (line ? ` “${line}”` : '')); say(esc(act.text));
+    const mate = R.SKILLS[act.skill]?.with; if (mate) { hush(); await cutin(act.skill, act.from, mate); alive(me); el(mate).classList.add('acting'); if (!line) { const t = Brain.mateLine(act.skill); if (t) { log(`  ${R.get(S, mate).name}: “${t}”`); bubble(mate, t); await wait(1300); alive(me); } } }
     if (line) { bubble(act.from, line); await wait(Math.min(2200, 700 + line.length * 38)); alive(me); }
-    const ids = [...new Set(hits.filter(e => !e.recoil && (act.skill !== 'duo' || e.type === 'dmg')).map(e => e.to))];
+    if (mate) hush();
+    const ids = [...new Set(hits.filter(e => !e.recoil && (act.skill === 'vow' || !mate || e.type === 'dmg')).map(e => e.to))];
     if (!ids.length && act.to) ids.push(act.to);
+    if (act.skill === 'vow') for (const p of R.live(S.party)) if (!ids.includes(p.id)) ids.push(p.id);
     await FX.play(act.skill, el(act.from), ids.map(el), () => {
       alive(me);
       drawUnits(); let loud = '';
       for (const e of hits) {
-        const u = el(e.to), big = e.crit || ['smash', 'crush', 'duo', 'fire'].includes(act.skill) || R.get(S, act.from).big;
+        const u = el(e.to), big = e.crit || ['smash', 'crush', 'duo', 'fire', 'flame', 'thunder'].includes(act.skill) || R.get(S, act.from).big;
         pop(e, u);
         if (e.type === 'heal' && !foe) FX.mood(u, 'glad', 1400);
+        if (e.type === 'shield') { FX.mood(u, 'glad', 1400); log(`  ${R.get(S, e.to).name} 보호막 ${e.n}`); continue; }
+        if (e.type === 'dmg' && !e.n) { loud = 'clang'; log(`  ${R.get(S, e.to).name} 보호막이 ${e.soak} 막음`); continue; }
         if (e.type === 'dmg') { FX.hurt(u, foe ? -1 : 1, big); if (e.crit) FX.sound('crit'); loud = e.block ? 'clang' : loud === 'clang' ? loud : big ? 'heavy' : 'hit'; }
-        log(`  ${R.get(S, e.to).name} ${e.type === 'heal' ? '회복' : '피해'} ${e.n}${e.crit ? ' (치명타)' : ''}`);
+        log(`  ${R.get(S, e.to).name} ${e.type === 'heal' ? '회복' : '피해'} ${e.n}${e.crit ? ' (치명타)' : ''}${e.soak ? ` (보호막이 ${e.soak} 막음)` : ''}`);
       }
-      if (loud && !['bolt', 'freeze', 'light'].includes(act.skill)) FX.sound(loud); else if (loud) FX.sound('hit');
-      if (act.skill === 'duo') FX.sound('heal');
+      if (loud && !['bolt', 'freeze', 'light', 'flame', 'thunder'].includes(act.skill)) FX.sound(loud); else if (loud) FX.sound('hit');
+      if (act.skill === 'duo') FX.sound('guard');
       for (const e of ev) if (e.type === 'down') { log(e.text); say(`<b>${esc(e.text)}</b>`); FX.sound('down'); }
     });
-    alive(me);
+    if (mate) el(mate)?.classList.remove('acting'); alive(me);
     for (const e of ev) if (e.type === 'poison' || e.type === 'rage') { log(`  ${e.text}`); if (e.type === 'rage') { say(`<b>${esc(e.text)}</b>`); FX.sound('growl'); FX.shake(8); await wait(1000); alive(me); } }
     const felt = ev.filter(e => e.type === 'feel');
     for (const e of felt) {
@@ -158,8 +171,7 @@
     const gem = ev.filter(e => e.type === 'treasure');
     for (const e of gem) log(`  ${R.get(S, e.who).name}의 소중한 추억: ${e.text}`);
     if (gem.length) { say(`<b>${[...new Set(gem.map(e => R.get(S, e.who).name))].join(', ')}</b>의 소중한 추억이 되었다<br>“${esc(gem[0].text)}”`); FX.sound('bond'); await wait(1800); alive(me); }
-    const un = ev.find(e => e.type === 'unlock');
-    if (un) { log(un.text); say(`<b>${un.text}</b>`); FX.sound('duo'); await wait(2400); alive(me); }
+    for (const un of ev.filter(e => e.type === 'unlock')) { log(un.text); say(`<b>${un.text}</b>`); FX.sound('duo'); await wait(1700); alive(me); }
   }
 
   // 라운드가 바뀔 때 독 피해를 보여 준다
@@ -193,19 +205,24 @@
     <div class="chips">${ORDERS.map((o, i) => `<button type="button" data-order="${i}" aria-pressed="${i ? S.order === o : !S.order}">${o}</button>`).join('')}</div>`;
   const setOrder = v => { S.order = v.trim() === ORDERS[0] ? '' : v.trim(); document.querySelectorAll('[data-order]').forEach((b, i) => b.setAttribute('aria-pressed', i ? S.order === ORDERS[i] : !S.order)); };
 
-  let hadDuo = false;
+  let news = []; // 방금 풀린 합동기
   let gain = {}; // 이번 라운드의 호감도 변화, 예: { 'rina>born': 10 }
   let chosen = null, resolveTurn = null;
   function drawPlay() {
     const acts = R.legal(S, 'kai'), k = R.get(S, 'kai');
-    const skills = k.skills.map(id => {
+    const skills = k.skills.filter(id => !isDuo(id)).map(id => {
       const s = R.SKILLS[id], n = R.cooling(k, id), ok = acts.some(a => a.skill === id);
       const info = n ? `${n}라운드 뒤 사용 가능` : !ok && k.mp < s.cost ? 'MP 부족' : TIPS[id] + (s.cost ? `, MP ${s.cost}` : '') + (s.cd ? `, 쿨타임 ${s.cd}` : '');
       return `<button type="button" class="skill k-${id}" data-skill="${id}" title="${info}" aria-label="${s.name}${s.item ? ` ${S.potions}개` : ''}, ${info}" ${ok ? '' : 'disabled'}><span class="art">${Sprites.icon(id)}${n ? `<i class="veil" style="height:${n / s.cd * 100}%"></i><b class="cd">${n}</b>` : ''}</span>${s.cost ? `<em class="cost ${k.mp < s.cost ? 'poor' : ''}">${s.cost}</em>` : s.item ? `<em class="cost count">${S.potions}</em>` : ''}<strong>${s.name}</strong><small>${n ? `${n}라운드 뒤` : SHORT[id]}</small></button>`;
     });
+    // 합동기는 따로 한 줄. 잠긴 것은 무엇이 더 필요한지 보여 준다
+    const duos = `<div class="duos">${k.skills.filter(isDuo).map(id => {
+      const s = R.SKILLS[id], n = R.cooling(k, id), mate = R.get(S, s.with), open = R.duoReady(S, k, id), ok = acts.some(a => a.skill === id);
+      const why = mate.hp <= 0 ? `${mate.name} 쓰러짐` : !open ? `${mate.name} 호감 ${mate.rel.kai}/${s.trust}` : n ? `${n}라운드 뒤` : k.mp < s.cost ? `MP ${s.cost} 필요` : `${mate.name}와 함께, MP ${s.cost}`;
+      return `<button type="button" class="duo d-${id} ${open ? '' : 'locked'}" data-skill="${id}" title="${TIPS[id]}" aria-label="${s.name}, ${TIPS[id]}, ${why}" ${ok ? '' : 'disabled'}>${Sprites.icon(id)}<span><strong>${short(id)}</strong><small>${why}</small></span></button>`; }).join('')}</div>`;
     $('play').innerHTML = chosen
       ? `<h2>${R.SKILLS[chosen].name}, 누구에게?</h2><div class="keys">${acts.filter(a => a.skill === chosen).map(a => { const t = R.get(S, a.target); return `<button type="button" class="skill ${t.side === 'foe' ? 'k-foe' : `k-${t.id}`}" data-act="${a.id}"><span class="art">${Sprites.face(t.kind || t.id, t.id)}</span><strong>${a.label.split(' → ')[1]}</strong><small>${a.hint.split(',')[0]}</small></button>`; }).join('')}<button type="button" class="skill k-back" data-back><span class="art">${Sprites.icon('back')}</span><strong>뒤로</strong></button></div>${orderHtml()}`
-      : `<h2>카이의 차례<span class="mpnow">MP ${k.mp}/${k.mmax}</span></h2><div class="keys">${skills.join('')}</div>${orderHtml()}`;
+      : `<h2>카이의 차례<span class="mpnow">MP ${k.mp}/${k.mmax}</span></h2><div class="keys">${skills.join('')}</div>${duos}${orderHtml()}`;
     document.querySelectorAll('.unit').forEach(u => { const a = chosen && acts.find(x => x.skill === chosen && x.target === u.dataset.id); u.classList.toggle('pick', !!a); u.tabIndex = a ? 0 : -1; });
   }
   const doAct = id => { if (!resolveTurn) return; const f = resolveTurn; resolveTurn = null; chosen = null; document.querySelectorAll('.pick').forEach(u => { u.classList.remove('pick'); u.tabIndex = -1; }); f(id); };
@@ -309,7 +326,7 @@
       } }
       const o = R.outcome(S);
       if (o === 'lose') return finish(me, false);
-      if (o === 'win') { hadDuo = !!S.duo; R.cheer(S); }
+      if (o === 'win') { news = R.cheer(S); for (const e of news) log(e.text); }
       if (o === 'win') return S.stage < R.LAST ? enterCamp(me) : finish(me, true);
       await showPoison(R.startRound(S), me);
     }
@@ -319,7 +336,7 @@
   async function enterCamp(me) {
     for (const id of MATES) R.remember(R.get(S, id), S.party.some(p => p.hp <= 0) ? `${R.STAGES[S.stage].name}에서 누군가 쓰러졌지만 겨우 이겼다` : `${R.STAGES[S.stage].name} 전투에서 모두 살아서 이겼다`, 2, 'win');
     R.rest(S); turn = null; hush(); FX.sound('win'); phase = 'camp'; camp = { who: 'rina', talks: { rina: [], born: [], sera: [] } }; view = {}; checkpoint();
-    drawCampScene(); say(`모두 상처를 돌보고 물약 하나를 얻었다. 서로 호감 +3${S.duo && !hadDuo ? '<br><b>리나가 보른에게 호감을 느낀다. 합동기 “방패와 빛”을 쓸 수 있다!</b>' : ''}`);
+    drawCampScene(); say(`모두 상처를 돌보고 물약 하나를 얻었다. 서로 호감 +2${news.map(e => `<br><b>${e.text}</b>`).join('')}`); if (news.length) FX.sound('duo');
     for (const id of MATES) {
       view[id] = { busy: true }; drawMinds();
       const r = await Brain.campLine(S, id); if (me !== run || phase !== 'camp') return;
@@ -342,7 +359,8 @@
     $('talk').value = ''; const h = camp.talks[id], before = [...h]; h.push({ who: '카이', text }); view[id] = { busy: true }; drawCampLog(); drawMinds();
     const r = await Brain.campReply(S, id, text, before); if (me !== run || !camp) return;
     const delta = R.talkFeel(S, id, r.feeling);
-    R.remember(R.get(S, id), `모닥불에서 카이가 "${text}"라고 말했다`, Math.abs(r.feeling) >= 4 ? 4 : Math.abs(r.feeling) >= 3 ? 3 : 1);
+    R.remember(R.get(S, id), `모닥불에서 카이가 "${text}"라고 말했다`, r.feeling >= 3 || r.feeling <= -4 ? 4 : Math.abs(r.feeling) >= 2 ? 3 : 1);
+    for (const e of R.unlock(S, [])) { log(e.text); say(`<b>${e.text}</b>`); FX.sound('duo'); }
     h.push({ who: R.get(S, id).name, text: r.line }); view[id] = { ...r, delta }; if (phase === 'camp') { drawCampLog(); drawMinds(); checkpoint(); }
   }
   function leaveCamp() { const me = ++run; camp = null; view = {}; S.order = ''; R.startStage(S, S.stage + 1); S.plotted = 0; go(battle(me)); }

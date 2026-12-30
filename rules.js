@@ -17,12 +17,16 @@
     bolt:    { name: '연쇄 번개',  cost: 12, magic: true, cd: 3, to: 'enemies', pow: 0.95 },
     freeze:  { name: '빙결',       cost: 9, magic: true, cd: 3,  to: 'enemy',   pow: 0.4, note: '그 적이 이번 라운드에 공격하지 못하게 막아 동료를 지킨다' },
     // 합동기: 짝(with)이 살아 있고, 짝의 호감도가 trust 이상일 때만 쓸 수 있다
-    duo:     { name: '합동기 방패와 빛', cost: 8, magic: true, cd: 3, to: 'enemy', pow: 2.3, with: 'rina', trust: 60, share: 18, note: '자신과 리나의 HP를 18씩 회복' },
+    // shield 준 피해 중 보호막이 되는 비율, oath 이번 라운드 아군이 받는 피해 감소, shock 이번 라운드 적의 공격 약화
+    duo:     { name: '합동기 방패와 빛', cost: 8, magic: true, cd: 3, to: 'enemy', pow: 2.3, with: 'rina', trust: 38, shield: .35, note: '준 피해의 35%만큼 아군 모두에게 보호막을 씌운다(두 라운드 동안)' },
+    flame:   { name: '합동기 불꽃의 검', cost: 10, magic: true, cd: 3, to: 'enemy', pow: 2.9, with: 'sera', trust: 56, note: '세라의 불꽃을 두른 칼로 벤다' },
+    vow:     { name: '합동기 수호의 맹세', cost: 12, magic: true, cd: 4, to: 'allies', heal: 24, with: 'rina', trust: 80, oath: true, note: '이번 라운드에 아군 모두가 받는 피해를 40% 줄인다' },
+    thunder: { name: '합동기 천둥 도끼', cost: 14, magic: true, cd: 4, to: 'enemies', pow: 1.25, with: 'born', trust: 52, shock: true, note: '이번 라운드에 맞은 적의 공격을 30% 약하게 만들어 동료를 지킨다' },
     guard:   { name: '방어',       cost: 0,  to: 'self',    note: '자신이 받는 피해만 절반으로 줄이고 MP를 4 회복한다. 동료는 지켜 주지 못한다' },
   };
 
   const PARTY = [
-    { id: 'kai',  name: '카이', job: '검사',   max: 92,  mmax: 24, atk: 17, skills: ['slash', 'smash', 'cover', 'potion', 'guard'] },
+    { id: 'kai',  name: '카이', job: '검사',   max: 92,  mmax: 24, atk: 17, skills: ['slash', 'smash', 'cover', 'potion', 'guard', 'flame', 'vow'] },
     { id: 'rina', name: '리나', job: '치유사', max: 64,  mmax: 44, atk: 10, skills: ['heal', 'healall', 'light', 'guard'],
       rel: { kai: 70, born: 25, sera: 55 }, mem: [
         { t: '예전에 카이가 불타는 마을에서 나를 업고 나왔다', w: 5, n: 1, j: 1, core: true }, 
@@ -31,7 +35,7 @@
       rel: { kai: 55, rina: 30, sera: 45 }, mem: [
         { t: '리나가 지난 전투에서 도망치려 했다', w: 5, n: 1, j: 1, core: true, about: 'rina', soft: '리나가 도망치려던 적도 있지만, 누구보다 용감하다는 걸 이제 안다' }, 
         { t: '카이와 술 내기에서 졌다', w: 5, n: 1, j: 1, core: true }] },
-    { id: 'sera', name: '세라', job: '마법사', max: 60,  mmax: 46, atk: 18, skills: ['fire', 'bolt', 'freeze', 'spark', 'guard'],
+    { id: 'sera', name: '세라', job: '마법사', max: 60,  mmax: 46, atk: 18, skills: ['fire', 'bolt', 'freeze', 'spark', 'thunder', 'guard'],
       rel: { kai: 50, rina: 60, born: 40 }, mem: [
         { t: '카이의 무모한 작전 때문에 한 번 크게 다쳤다', w: 5, n: 1, j: 1, core: true, about: 'kai', soft: '카이의 작전 때문에 다친 적이 있지만, 카이가 밤새 자책한 것도 안다' }, 
         { t: '리나가 밤새 간호해 줬다', w: 5, n: 1, j: 1, core: true }] },
@@ -55,15 +59,15 @@
       { id: 'goblin', name: '고블린 척후병', kind: 'goblin', max: 108, atk: 27, aim: 'weak' } ] },
     { key: 'cave', name: '수정 동굴', ahead: '내일은 수정 동굴로 들어간다. 골렘은 몸이 단단해 칼과 도끼가 잘 안 통하고 마법이 잘 통한다.', foes: [
       { id: 'bat1',   name: '흡혈 박쥐',     kind: 'bat',    max: 86, atk: 24, drain: true, aim: 'weak' },
-      { id: 'golem',  name: '수정 골렘',     kind: 'golem',  max: 215, atk: 40, armor: true, sweep: 0.3, big: true },
+      { id: 'golem',  name: '수정 골렘',     kind: 'golem',  max: 235, atk: 42, armor: true, sweep: 0.3, big: true },
       { id: 'bat2',   name: '찢긴날개 박쥐', kind: 'bat',    max: 86, atk: 24, drain: true, aim: 'healer' } ] },
     { key: 'peak', name: '재의 봉우리', ahead: '내일은 마지막 싸움이다. 재의 봉우리에서 숲과 마을을 태운 용과 맞선다. 용은 불에 강하고 얼음에 약하다.', foes: [
       { id: 'ember',  name: '불씨 정령',     kind: 'ember',  max: 104, atk: 27, fiery: true, aim: 'healer' },
-      { id: 'dragon', name: '재의 용',       kind: 'dragon', max: 420, atk: 50, fiery: true, sweep: 0.45, breath: true, rage: true, big: true } ] },
+      { id: 'dragon', name: '재의 용',       kind: 'dragon', max: 465, atk: 52, fiery: true, sweep: 0.45, breath: true, rage: true, big: true } ] },
   ];
   const LAST = STAGES.length - 1, POISON = 7;
   // 적의 특징에 따라 기술이 얼마나 통하는지
-  const effect = (k, f) => (f.armor && !SKILLS[k].magic ? .5 : 1) * (f.fiery ? { fire: .5, freeze: 2.5 }[k] || 1 : 1);
+  const effect = (k, f) => (f.armor && !SKILLS[k].magic ? .5 : 1) * (f.fiery ? { fire: .5, flame: .7, freeze: 2.5 }[k] || 1 : 1);
 
   const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
   // 받침에 맞는 조사. josa('보른', '이가') → '보른이'
@@ -74,7 +78,7 @@
   }
 
   function newGame(seed) {
-    const s = { seed: seed || 1, stage: 0, round: 0, potions: 2, order: '', campTalk: {}, foes: [],
+    const s = { seed: seed || 1, stage: 0, round: 0, potions: 2, order: '', campTalk: {}, duos: {}, foes: [],
       party: PARTY.map(p => ({ ...p, side: 'ally', rel: { ...p.rel }, mem: (p.mem || []).map(m => ({ ...m })), hp: p.max, mp: p.mmax })) };
     startStage(s, 0);
     return s;
@@ -88,7 +92,7 @@
     for (const p of s.party) { // 스테이지를 넘을 때마다 조금씩 강해진다
       const base = PARTY.find(x => x.id === p.id), max = Math.round(base.max * (1 + .06 * n)), grown = max - p.max;
       p.level = n + 1; p.max = max; p.atk = Math.round(base.atk * (1 + .06 * n)); if (p.hp > 0) p.hp = Math.min(max, p.hp + Math.max(0, grown));
-      p.cd = {}; p.last = ''; p.poison = 0;
+      p.cd = {}; p.last = ''; p.poison = p.shield = p.shieldFor = 0;
     }
     s.foes = STAGES[n].foes.map(f => ({ ...f, side: 'foe', hp: f.max }));
     startRound(s);
@@ -103,7 +107,8 @@
       const n = Math.min(POISON, p.hp - 1); p.poison--; p.hp -= n;
       if (n) ev.push({ type: 'dmg', to: p.id, n, poison: true });
     }
-    for (const u of all(s)) { u.guard = u.taunt = u.frozen = false; u.coverBy = null; u.thanked = [];
+    for (const u of all(s)) { u.guard = u.taunt = u.frozen = u.oath = u.shocked = false; u.coverBy = null; u.thanked = [];
+      if (u.shield && --u.shieldFor <= 0) u.shield = 0;
       for (const k in u.cd ||= {}) if (u.cd[k] > 0) u.cd[k]--;
     }
     setPlan(s, rulePlan(s));
@@ -150,9 +155,12 @@
     return mate.hp > 0 && mate.rel[u.id] >= sk.trust;
   }
   function unlock(s, ev) {
-    if (s.duo || get(s, 'rina').rel.born < SKILLS.duo.trust) return;
-    s.duo = true;
-    ev.push({ type: 'unlock', text: '리나가 보른에게 호감을 느낀다. 합동기 “방패와 빛”을 쓸 수 있다!' });
+    for (const u of s.party) for (const k of u.skills) {
+      const sk = SKILLS[k]; if (!sk.with || s.duos[k] || get(s, sk.with).rel[u.id] < sk.trust) continue;
+      s.duos[k] = true;
+      ev.push({ type: 'unlock', skill: k, text: `${josa(get(s, sk.with).name, '이가')} ${josa(u.name, '을를')} 믿게 됐다. 이제 ${josa(sk.name, '을를')} 쓸 수 있다!` });
+    }
+    return ev;
   }
 
   // 지금 이 캐릭터가 할 수 있는 행동 전부. AI는 이 목록 밖의 행동을 고를 수 없다.
@@ -176,9 +184,9 @@
           hint: (sk.heal ? `HP ${a.hp} → ${Math.min(a.max, a.hp + sk.heal)}` : sk.note) + cost });
       }
       else {
-        if (sk.to === 'allies' && allies.every(a => a.hp >= a.max)) continue;
+        if (sk.to === 'allies' && !sk.oath && allies.every(a => a.hp >= a.max)) continue;
         out.push({ id: k, skill: k, target: null, label: sk.name,
-          hint: (sk.pow ? `모든 적에게 피해 약 ${Math.round(u.atk * sk.pow)}` : sk.heal ? `모든 아군 HP ${sk.heal} 회복` : sk.note) + cost });
+          hint: (sk.pow ? `모든 적에게 피해 약 ${Math.round(u.atk * sk.pow)}` : sk.heal ? `모든 아군 HP ${sk.heal} 회복` : sk.note) + (sk.note && (sk.pow || sk.heal) ? `, ${sk.note}` : '') + cost });
       }
     }
     return out;
@@ -233,12 +241,15 @@
     const crit = rnd(s) < 0.1, block = !!(to.guard || to.taunt);
     if (crit) n *= 1.5;
     if (block) n *= 0.5;
+    if (to.oath) n *= 0.6;
     n = Math.max(1, Math.round(n));
+    const soak = Math.min(to.shield || 0, n); // 보호막이 먼저 깎인다
+    if (soak) { to.shield -= soak; n -= soak; }
     to.hp = Math.max(0, to.hp - n);
     if (to.side === 'foe') { to.hurtBy ||= {}; to.hurtBy[from.id] = (to.hurtBy[from.id] || 0) + n; }
-    ev.push({ type: 'dmg', from: from.id, to: to.id, n, crit, block });
+    ev.push({ type: 'dmg', from: from.id, to: to.id, n, crit, block, soak });
     if (to.rage && !to.raging && to.hp > 0 && to.hp < to.max * .4) { to.raging = true; ev.push({ type: 'rage', to: to.id, text: `${josa(to.name, '이가')} 분노했다! 공격이 더 거세진다.` }); }
-    if (from.poison && from.side === 'foe' && to.hp > 0 && !block) { to.poison = 2; ev.push({ type: 'poison', to: to.id, text: `${josa(to.name, '이가')} 독에 걸렸다.` }); }
+    if (from.poison && from.side === 'foe' && to.hp > 0 && !block && n) { to.poison = 2; ev.push({ type: 'poison', to: to.id, text: `${josa(to.name, '이가')} 독에 걸렸다.` }); }
     if (from.drain && from.hp > 0) { const g = Math.min(Math.round(n / 2), from.max - from.hp); from.hp += g; if (g) ev.push({ type: 'heal', from: from.id, to: from.id, n: g }); }
     if (to.hp === 0) {
       ev.push({ type: 'down', to: to.id, text: `${josa(to.name, '이가')} 쓰러졌다.` });
@@ -253,8 +264,8 @@
     if (to.poison && n > 18) { to.poison = 0; ev.push({ type: 'cure', to: to.id }); }
     if (got) ev.push({ type: 'heal', from: from.id, to: to.id, n: got });
     if (low && from.id !== to.id) {
-      remember(to, `위급할 때 ${josa(from.name, '이가')} 나를 치료해 줬다`, 4, 'saved:' + from.id, ev); feel(to, from.id, 7, ev);
-      remember(from, `위급한 ${josa(to.name, '을를')} 내가 치료했다`, 3, 'heal:' + to.id, ev); feel(from, to.id, 2, ev);
+      remember(to, `위급할 때 ${josa(from.name, '이가')} 나를 치료해 줬다`, 4, 'saved:' + from.id, ev); feel(to, from.id, 3, ev);
+      remember(from, `위급한 ${josa(to.name, '을를')} 내가 치료했다`, 3, 'heal:' + to.id, ev); feel(from, to.id, 1, ev);
     }
   }
 
@@ -275,8 +286,13 @@
     if (a.skill === 'freeze' && targets[0].hp > 0) targets[0].frozen = true;
     if (a.skill === 'cover') targets[0].coverBy = id;
     if (sk.recoil) { u.hp = Math.max(1, u.hp - sk.recoil); ev.push({ type: 'dmg', from: id, to: id, n: sk.recoil, recoil: true }); }
-    if (a.skill === 'duo') for (const [x, y] of [[u, get(s, sk.with)], [get(s, sk.with), u]]) remember(x, `${josa(y.name, '과와')} 힘을 합쳐 합동기를 성공시켰다`, 4, 'duo:' + y.id, ev);
-    if (sk.share) for (const p of [u, get(s, sk.with)]) mend(s, u, p, sk.share, ev);
+    if (sk.shield) { // 준 피해에 비례해 모두에게 보호막. 남아 있던 것과는 더 큰 쪽만 남는다
+      const n = Math.round(ev.reduce((x, e) => x + (e.type === 'dmg' ? e.n : 0), 0) * sk.shield);
+      for (const p of live(s.party)) { p.shield = Math.max(p.shield || 0, n); p.shieldFor = 2; ev.push({ type: 'shield', to: p.id, n }); }
+    }
+    if (sk.oath) for (const p of targets) p.oath = true;
+    if (sk.shock) for (const f of targets) if (f.hp > 0) f.shocked = true;
+    if (sk.with) for (const [x, y] of [[u, get(s, sk.with)], [get(s, sk.with), u]]) remember(x, `${josa(y.name, '과와')} 힘을 합쳐 합동기를 성공시켰다`, 4, 'duo:' + y.id, ev);
     unlock(s, ev);
     return ev;
   }
@@ -295,7 +311,7 @@
     const f = get(s, id), ev = [];
     if (f.hp <= 0 || !live(s.party).length) return ev;
     if (f.frozen) return [{ type: 'act', from: id, text: `${josa(f.name, '은는')} 얼어붙어 움직이지 못한다.` }];
-    const pow = f.atk * (f.raging ? 1.15 : 1) * (0.85 + rnd(s) * 0.3);
+    const pow = f.atk * (f.raging ? 1.15 : 1) * (f.shocked ? .7 : 1) * (0.85 + rnd(s) * 0.3);
     if (f.intent.sweep) {
       (f.cd ||= {}).sweep = 3; // 두 라운드 쉰다
       ev.push({ type: 'act', from: id, skill: f.breath ? 'breath' : 'sweep', text: `${f.name}: ${f.breath ? '불숨' : '전체 공격'}` });
@@ -311,7 +327,7 @@
         orig.thanked.push(t.id);
         remember(orig, `${josa(t.name, '이가')} ${f.name}의 공격을 나 대신 맞아 줬다`, orig.hp / orig.max < 0.5 ? 5 : 3, 'guard:' + t.id, ev);
         remember(t, `위험한 ${josa(orig.name, '을를')} 내가 막아 줬다`, 2, 'shield:' + orig.id);
-        feel(orig, t.id, 12, ev); feel(t, orig.id, 3, ev);
+        feel(orig, t.id, 5, ev); feel(t, orig.id, 1, ev);
         unlock(s, ev);
       }
     }
@@ -320,19 +336,19 @@
   const outcome = s => !live(s.foes).length ? 'win' : !live(s.party).length ? 'lose' : null;
 
   // 함께 이기면 서로 조금씩 가까워진다
-  function cheer(s) { for (const p of s.party) for (const k in p.rel || {}) feel(p, k, 3); s.duo ||= get(s, 'rina').rel.born >= SKILLS.duo.trust; }
+  function cheer(s) { for (const p of s.party) for (const k in p.rel || {}) feel(p, k, 2); return unlock(s, []); } // 새로 풀린 합동기를 돌려준다
   function rest(s) { // 모닥불에서 회복
     for (const p of s.party) {
       p.hp = Math.min(p.max, Math.max(p.hp, 0) + Math.round(p.max * 0.6));
       p.mp = Math.min(p.mmax, p.mp + Math.round(p.mmax * 0.7));
-      p.guard = p.taunt = false; p.coverBy = null; p.poison = 0;
+      p.guard = p.taunt = p.oath = false; p.coverBy = null; p.poison = p.shield = p.shieldFor = 0;
     }
     s.potions++;
   }
-  // 모닥불 대화로 바뀌는 호감도. AI가 무엇을 제안하든 한 번에 ±5, 모닥불 한 번에 ±8까지만 반영한다.
+  // 모닥불 대화로 바뀌는 호감도. AI가 무엇을 제안하든 한 번에 -5~+3, 모닥불 한 번에 -8~+4까지만 반영한다.
   function talkFeel(s, id, d) {
     const used = s.campTalk[id] || 0;
-    const next = clamp(used + clamp(Math.round(Number(d) || 0), -5, 5), -8, 8);
+    const next = clamp(used + clamp(Math.round(Number(d) || 0), -5, 3), -8, 4);
     s.campTalk[id] = next;
     feel(get(s, id), 'kai', next - used);
     return next - used;
@@ -350,6 +366,7 @@
     for (const p of s.party) {
       const r = raw.party.find(x => x && x.id === p.id); if (!r) return null;
       p.hp = num(r.hp, 0, p.max, p.max); p.mp = num(r.mp, 0, p.mmax, p.mmax); p.cd = cds(r.cd, p.skills); p.last = text(r.last); p.poison = num(r.poison, 0, 2, 0);
+      p.shieldFor = num(r.shieldFor, 0, 2, 0); p.shield = p.shieldFor ? num(r.shield, 0, 999, 0) : 0;
       for (const k in p.rel) p.rel[k] = num(r.rel?.[k], 0, 100, p.rel[k]);
       if (Array.isArray(r.mem) && r.mem.length) {
         p.mem = p.mem.filter(m => m.core); // 처음부터 있던 기억은 늘 지금 버전의 것
@@ -368,8 +385,9 @@
       f.intent = r.intent?.sweep && f.sweep ? { sweep: true } : { target: (s.party.find(p => p.id === r.intent?.target) || s.party[0]).id };
     }
     s.seed = num(raw.seed, 0, 4294967295, 1); s.round = num(raw.round, 1, 999, 1); s.potions = num(raw.potions, 0, 99, 0);
-    s.journey = num(raw.journey, 1, 999, 1); for (const p of s.party) journeyOf.set(p, s.journey); s.order = text(raw.order).slice(0, 60); s.duo = !!raw.duo;
-    for (const p of s.party) if (p.rel) s.campTalk[p.id] = num(raw.campTalk?.[p.id], -8, 8, 0);
+    s.journey = num(raw.journey, 1, 999, 1); for (const p of s.party) journeyOf.set(p, s.journey); s.order = text(raw.order).slice(0, 60); 
+    for (const k in SKILLS) if (SKILLS[k].with && (raw.duos?.[k] || k === 'duo' && raw.duo)) s.duos[k] = true; // 예전 저장은 duo 하나뿐
+    for (const p of s.party) if (p.rel) s.campTalk[p.id] = num(raw.campTalk?.[p.id], -8, 4, 0);
     if (raw.plots && raw.plotted === raw.round) {
       s.plotted = s.round; s.plots = {};
       for (const f of s.foes) { const r = raw.plots[f.id]; if (r) s.plots[f.id] = { thought: text(r.thought), line: text(r.line), by: r.by === 'ai' ? 'ai' : 'rule' }; }
@@ -379,7 +397,7 @@
   // 기억, 호감도, 합동기를 안고 새 여행을 시작한다
   function nextJourney(old, seed) {
     const s = newGame(seed);
-    s.journey = (old.journey || 1) + 1; s.duo = !!old.duo;
+    s.journey = (old.journey || 1) + 1; s.duos = { ...old.duos };
     for (const p of s.party) if (p.rel) {
       const o = get(old, p.id); p.rel = { ...o.rel }; p.mem = o.mem.map(m => ({ ...m }));
       journeyOf.set(p, s.journey - 1);
@@ -389,6 +407,6 @@
     return s;
   }
 
-  root.Rules = { LAST, effect, restore, nextJourney, canSweep, setPlan, cooling, duoReady, SKILLS, STAGES, newGame, startStage, startRound, legal, perform, foeAct, realTarget, outcome, cheer, rest, talkFeel, remember, recall, memories, precious, feel, get, live, josa, clamp };
+  root.Rules = { LAST, effect, restore, nextJourney, canSweep, setPlan, cooling, duoReady, unlock, SKILLS, STAGES, newGame, startStage, startRound, legal, perform, foeAct, realTarget, outcome, cheer, rest, talkFeel, remember, recall, memories, precious, feel, get, live, josa, clamp };
   if (typeof module !== 'undefined') module.exports = root.Rules;
 })(typeof window !== 'undefined' ? window : globalThis);

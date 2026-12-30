@@ -140,6 +140,19 @@ window.FX = (() => {
       case 'slash': case 'axe': return melee(from, first, false, () => { slash(first); impact(); });
       case 'smash': case 'crush': return melee(from, first, true, () => { slash(first, true); crack(first); burst(first, 'dust', 9, 15); flash('#ffe0a0', .4); zoom(first); fx.shake(9); impact(); });
       case 'duo': fx.sound('duo'); { const mate = document.querySelector('.unit.rina'); for (const u of [from, mate]) if (u) { circle(u, '#ffd76a'); pillar(u); } } await wait(620); return melee(from, first, true, () => { slash(first, true, '#ffd23c'); crack(first); pillar(first); burst(first, 'gold', 18, 16); flash('#fff3b0', .5, 420); zoom(first, 1.12, 600); fx.shake(12); impact(); });
+      case 'flame': { // 세라의 불꽃이 카이의 칼에 옮겨붙고, 불꽃 칼로 내려친다
+        const mate = document.querySelector('.unit.sera'); circle(from, '#ff9a4a'); if (mate) { circle(mate, '#d0a8ff'); arm(mate, [0, -38, -30, 0], 620); await wait(260); await shoot(mate, from, 'flame', 40, 380); }
+        fx.sound('fire'); from.classList.add('ablaze'); burst(from, 'ember', 14, 14, 40); flash('#ff9a4a', .3); await wait(380);
+        await melee(from, first, true, () => { slash(first, true, '#ff5a2c'); blast(first); crack(first); burst(first, 'ember', 22, 20, 30); flash('#ffb04a', .55, 420); zoom(first, 1.12, 600); fx.sound('fire'); fx.shake(13); impact(); });
+        from.classList.remove('ablaze'); return; }
+      case 'vow': { // 카이와 리나가 빛의 원을 펼치고 모두를 감싼다
+        const mate = document.querySelector('.unit.rina'); for (const u of [from, mate]) if (u) { circle(u, '#ffd76a'); arm(u, [0, -38, -30, 0], 900); } fx.sound('cast'); await wait(520);
+        fx.sound('heal'); flash('#fff0b0', .5, 520); to.forEach((t, i) => setTimeout(() => { pillar(t); ring(t, 'gold'); burst(t, 'leaf', 9, 11, 44); }, i * 90 / fx.speed)); await wait(260); impact(); return wait(420); }
+      case 'thunder': { // 번개가 보른의 도끼에 떨어지고, 보른이 내려찍으면 적 모두에게 번진다
+        const axe = document.querySelector('.unit.born'); await cast(from); if (!axe) { impact(); return; }
+        fx.sound('bolt'); strike(axe); flash('#d8ccff', .5, 340); axe.classList.add('charged'); circle(axe, '#a8c8ff'); burst(axe, 'orb', 12); await wait(480);
+        await melee(axe, to[Math.floor(to.length / 2)] || first, true, () => { fx.sound('bolt'); to.forEach(t => { strike(t); crack(t); burst(t, 'orb', 10, 14); }); flash('#e8e0ff', .6, 420); fx.shake(15); impact(); });
+        axe.classList.remove('charged'); return; }
       case 'bite': fx.sound('growl'); return melee(from, first, from.classList.contains('big'), () => { slash(first, false, '#ff5a5a'); if (from.classList.contains('big')) fx.shake(9); impact(); });
       case 'sweep': fx.sound('taunt'); await anim(pic(from), [{ transform: 'none' }, { transform: 'translateY(-42px)' }, { transform: 'none' }], 460, { easing: 'ease-in-out' })?.finished; to.forEach(t => { crack(t); burst(t, 'dust', 7, 16); }); flash('#ff7a5a', .35); fx.shake(13); impact(); return wait(250);
       case 'breath': { // 용의 불숨: 모두에게 불덩이가 쏟아진다
