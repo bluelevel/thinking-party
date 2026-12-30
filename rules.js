@@ -67,7 +67,7 @@
   ];
   // 여행을 거듭할수록 적이 강해진다. 회차별 체력 상승 비율이고, 공격력은 그 0.4배만큼 오른다.
   // 완주 비율이 회차마다 고르게 떨어지도록 모의 여행으로 맞춘 값이다. 2~3회차는 합동기가 풀려 일행이 강해지는 만큼 크게 오른다. 표가 끝나면 회차마다 NEXT씩 더 오른다.
-  const HARDER = [0, .11, .215, .255, .28, .295, .31, .322], NEXT = .01;
+  const HARDER = [0, .11, .215, .26, .29, .305, .32, .335], NEXT = .01;
   const harder = s => { const n = s.journey - 1, end = HARDER.length - 1, k = HARDER[Math.min(n, end)] + Math.max(0, n - end) * NEXT; return { hp: 1 + k, atk: 1 + k * .4 }; };
   const LAST = STAGES.length - 1, POISON = 7;
   // 적의 특징에 따라 기술이 얼마나 통하는지
@@ -168,6 +168,12 @@
     return ev;
   }
 
+  // 이 공격으로 쓰러뜨릴 확률. 피해는 0.9~1.1배로 흔들리고 10%는 치명타(1.5배)다. perform, hurt와 같은 식이어야 한다
+  function killChance(d, hp) {
+    const over = need => clamp((1.1 - need) / .2, 0, 1), h = hp - .5; // 반올림해서 hp 이상이면 쓰러진다
+    return .9 * over(h / d) + .1 * over(h / d / 1.5);
+  }
+  const killHint = p => p >= .995 ? '처치 확실' : p >= .01 ? `처치 확률 ${Math.round(p * 100)}%` : '';
   // 지금 이 캐릭터가 할 수 있는 행동 전부. AI는 이 목록 밖의 행동을 고를 수 없다.
   function legal(s, id) {
     const u = get(s, id), out = [];
@@ -178,9 +184,9 @@
       if (u.mp < sk.cost || cooling(u, k) || (sk.item && !s.potions) || !duoReady(s, u, k)) continue;
       const cost = sk.cost ? `, MP ${sk.cost} 소모` : '';
       if (sk.to === 'enemy') for (const f of foes) {
-        const e = effect(k, f), d = Math.round(u.atk * sk.pow * e);
-        out.push({ id: `${k}:${f.id}`, skill: k, target: f.id, label: `${sk.name} → ${f.name}`,
-          hint: (d >= f.hp ? '이 공격으로 쓰러뜨릴 수 있음' : `피해 약 ${d}`) + (e < 1 ? ', 잘 통하지 않음' : e > 1 ? ', 약점이라 크게 통함' : '') + (sk.recoil ? `, 자신도 ${sk.recoil} 피해` : '') + (sk.note ? `, ${sk.note}` : '') + cost });
+        const e = effect(k, f), raw = u.atk * sk.pow * e, d = Math.round(raw), kill = killChance(raw, f.hp);
+        out.push({ id: `${k}:${f.id}`, skill: k, target: f.id, kill, label: `${sk.name} → ${f.name}`,
+          hint: (killHint(kill) ? killHint(kill) + ', ' : '') + `피해 약 ${d}` + (e < 1 ? ', 잘 통하지 않음' : e > 1 ? ', 약점이라 크게 통함' : '') + (sk.recoil ? `, 자신도 ${sk.recoil} 피해` : '') + (sk.note ? `, ${sk.note}` : '') + cost });
       }
       else if (sk.to === 'ally' || sk.to === 'other') for (const a of allies) {
         if (sk.to === 'other' && a.id === id) continue;
@@ -190,8 +196,9 @@
       }
       else {
         if (sk.to === 'allies' && !sk.oath && allies.every(a => a.hp >= a.max)) continue;
-        out.push({ id: k, skill: k, target: null, label: sk.name,
-          hint: (sk.pow ? `모든 적에게 피해 약 ${Math.round(u.atk * sk.pow)}` : sk.heal ? `모든 아군 HP ${sk.heal} 회복` : sk.note) + (sk.note && (sk.pow || sk.heal) ? `, ${sk.note}` : '') + cost });
+        const falls = sk.to === 'enemies' ? foes.map(f => [f, killChance(u.atk * sk.pow * effect(k, f), f.hp)]).filter(x => x[1] >= .01) : [];
+        out.push({ id: k, skill: k, target: null, label: sk.name, falls: falls.map(([f, p]) => [f.id, p]),
+          hint: (sk.pow ? `모든 적에게 피해 약 ${Math.round(u.atk * sk.pow)}` + falls.map(([f, p]) => `, ${f.name} ${killHint(p)}`).join('') : sk.heal ? `모든 아군 HP ${sk.heal} 회복` : sk.note) + (sk.note && (sk.pow || sk.heal) ? `, ${sk.note}` : '') + cost });
       }
     }
     return out;

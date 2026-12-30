@@ -78,6 +78,7 @@ ${memo(u)}`;
 ${resting(u)}할 수 있는 행동:\n${legal(s, id).map(a => `- ${a.label} (${a.hint})`).join('\n')}
 
 ${voice(u, true)}
+적은 아군이 모두 움직인 뒤에 공격한다. 그래서 적을 먼저 쓰러뜨리면 그 적의 공격도 사라진다. 처치 확률이 있는 공격이 있으면, 위급해도 방어만 하지 말고 마무리를 노릴지 따져 봐라.
 네 성격, 관계, 기억, 명령을 모두 따져 행동 하나를 골라라. 명령은 보통 따르지만, 네 성격이나 상황에 맞지 않으면 거부해도 된다.
 JSON으로 답하라: thought(남에게 말하지 않는 솔직한 속마음, 혼잣말로 짧게 한 문장${id === 'sera' ? '. 겉으로 하는 말과 달리 동료를 아끼는 진심을 드러낸다' : ''}), order(카이의 명령을 "따름" 또는 "거부"), action(위 목록의 행동 이름), line(고른 행동을 하며 ${u.name}의 말투로 내뱉는 짧고 재치 있는 한마디, 스무 자 안팎)`;
   }
@@ -198,8 +199,25 @@ JSON으로 답하라: thought(남에게 말하지 않는 솔직한 속마음, �
     const weak = o.foe || live(s.foes).sort((a, b) => a.hp / R.effect(mainly, a) - b.hp / R.effect(mainly, b))[0]; // 잘 통하는 적부터
     const strong = live(s.foes).filter(f => !f.frozen).sort((a, b) => b.atk - a.atk)[0];
     const aimed = live(s.foes).filter(f => !f.intent.sweep && !f.frozen);
+    // 마무리: 적은 아군 다음에 움직이므로, 쓰러뜨리면 그 적의 공격도 사라진다. 확률이 높을수록 자주 노린다.
+    // 겁 많은 리나는 꽤 확실할 때만, 보른은 과감하게 노린다. 마지막 적이면 더 과감해진다. 얼어붙은 적은 급하지 않다.
+    const finish = () => {
+      const last = live(s.foes).length === 1, list = [];
+      for (const x of acts) if (x.kill) list.push([x, x.kill * (get(s, x.target).frozen ? .4 : 1), x.kill]); else if (x.falls && x.falls.length) list.push([x, 1 - x.falls.reduce((q, [f, p]) => q * (1 - p * (get(s, f).frozen ? .4 : 1)), 1), Math.max(...x.falls.map(f => f[1]))]);
+      if (!list.length) return;
+      const cost = x => R.SKILLS[x.skill].cost, best = list.sort((x, y) => Math.abs(y[1] - x[1]) > .05 ? y[1] - x[1] : cost(x[0]) - cost(y[0]))[0]; // 비슷하면 MP를 아낀다
+      const least = o.guard ? .9 : { rina: .6, born: .25, sera: .35 }[id] * (last ? .6 : 1);
+      if (best[1] >= least && (best[1] >= .85 || Math.random() < best[1] + (last ? .25 : .1))) {
+        const name = best[0].target ? get(s, best[0].target).name : '저놈들';
+        return [best[0], best[2] >= .85 ? { rina: `${name}만 쓰러뜨리면 아무도 안 다쳐!`, born: '막을 것 없다. 여기서 끝낸다.', sera: '끝낼 수 있어. 막는 것보다 이게 빨라.' }[id]
+          : { rina: '무섭지만... 지금이 기회일지도 몰라.', born: '웅크리다 죽느니 한 방에 건다!', sera: `확률은 ${Math.round(best[2] * 100)}%쯤. ...걸어 볼 만해.` }[id]];
+      }
+    };
+    const rested = /^방어/.test(u.last || ''); // 지난번에 막았으면 이번에는 움직인다
+    const inDanger = live(s.foes).some(f => !f.frozen && (f.intent.sweep || R.realTarget(s, f) === u));
     let a, thought;
     const go = (act, why) => { if (!a && act) { a = act; thought = why; } };
+    const end = finish(); if (end) go(...end);
     if (id === 'rina') {
       const need = o.hit ? 0.4 : o.heal ? 0.9 : 0.6;
       if (live(s.party).filter(p => p.hp / p.max < 0.65).length >= 3) go(has('healall'), '다들 다쳤어. 한꺼번에 치료해야 해.');
@@ -207,12 +225,12 @@ JSON으로 답하라: thought(남에게 말하지 않는 솔직한 속마음, �
       const sick = live(s.party).filter(p => p.poison && p.hp / p.max < 0.85).sort((a, b) => a.hp - b.hp)[0];
       if (sick) go(has('heal', sick.id), '독이 퍼지기 전에 풀어 줘야 해.');
       if (ratio < 0.4) go(has('healall'), '지금 쓸 수 있는 건 이것뿐이야.');
-      if (u.mp < 12 || o.guard) go(has('guard'), '지금은 힘을 모아 두자.');
+      if (o.guard || u.mp < 12 && !rested) go(has('guard'), '지금은 힘을 모아 두자.');
       go(has('light', weak.id));
     } else if (id === 'born') {
       const hurtMate = t => ['rina', 'sera'].includes(t.id) && t.hp / t.max < 0.75, frail = aimed.some(f => hurtMate(get(s, f.intent.target))); // 노려지는 리나나 세라가 다쳤으면 막아선다
       if ((o.guard || frail || aimed.length >= 2 && ratio < 0.5) && u.hp > 30) go(has('taunt'), '저 녀석들 다치는 꼴은 죽어도 못 본다.');
-      if (u.hp < 25) go(has('guard'), '젠장, 숨 좀 돌리자.');
+      if (o.guard && inDanger || u.hp / u.max < 0.25 && inDanger && !rested) go(has('guard'), '젠장, 숨 좀 돌리자.');
       go(has('duo', weak.id), '때리는 만큼 다 같이 막는다. 리나, 가자.');
       if (u.hp > 40) go(has('crush', weak.id));
       go(has('axe', weak.id));
@@ -223,7 +241,7 @@ JSON으로 답하라: thought(남에게 말하지 않는 솔직한 속마음, �
       const cold = live(s.foes).filter(f => f.fiery && !f.frozen).sort((a, b) => b.atk - a.atk)[0];
       if (cold && !o.foe) go(has('freeze', cold.id), '불덩이한테는 얼음이 약이지.');
       go(has('fire', weak.id));
-      if (u.mp < 8 && s.round % 2) go(has('guard'), '마력을 모아야 해.');
+      if (u.mp < 8 && !rested) go(has('guard'), '마력을 모아야 해.');
       go(has('spark', weak.id));
     }
     const furry = live(s.foes).some(f => f.kind === 'wolf'), l = Array.isArray(LINES[a.skill]) ? LINES[a.skill].filter(x => furry || !/털북숭이/.test(x)) : LINES[a.skill];
