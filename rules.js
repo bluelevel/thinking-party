@@ -65,9 +65,10 @@
       { id: 'ember',  name: '불씨 정령',     kind: 'ember',  max: 104, atk: 27, fiery: true, aim: 'healer' },
       { id: 'dragon', name: '재의 용',       kind: 'dragon', max: 420, atk: 49, fiery: true, sweep: 0.45, breath: true, rage: true, big: true } ] },
   ];
-  // 여행을 거듭할수록 적이 강해진다. 회차마다 체력과 공격력이 이만큼씩 오른다
-  const HARDER = { hp: .05, atk: .02 };
-  const harder = s => ({ hp: 1 + HARDER.hp * (s.journey - 1), atk: 1 + HARDER.atk * (s.journey - 1) });
+  // 여행을 거듭할수록 적이 강해진다. 회차별 체력 상승 비율이고, 공격력은 그 0.4배만큼 오른다.
+  // 완주 비율이 회차마다 고르게 떨어지도록 모의 여행으로 맞춘 값이다. 2~3회차는 합동기가 풀려 일행이 강해지는 만큼 크게 오른다. 표가 끝나면 회차마다 NEXT씩 더 오른다.
+  const HARDER = [-.02, .05, .19, .24, .267, .282, .292, .302], NEXT = .01;
+  const harder = s => { const n = s.journey - 1, end = HARDER.length - 1, k = HARDER[Math.min(n, end)] + Math.max(0, n - end) * NEXT; return { hp: 1 + k, atk: 1 + k * .4 }; };
   const LAST = STAGES.length - 1, POISON = 7;
   // 적의 특징에 따라 기술이 얼마나 통하는지
   const effect = (k, f) => (f.armor && !SKILLS[k].magic ? .5 : 1) * (f.fiery ? { fire: .5, flame: .7, freeze: 2.5 }[k] || 1 : 1);
@@ -411,6 +412,6 @@
     return s;
   }
 
-  root.Rules = { LAST, effect, restore, nextJourney, canSweep, setPlan, cooling, duoReady, unlock, SKILLS, STAGES, newGame, startStage, startRound, legal, perform, foeAct, realTarget, outcome, cheer, rest, talkFeel, remember, recall, memories, precious, feel, get, live, josa, clamp };
+  root.Rules = { HARDER, LAST, effect, restore, nextJourney, canSweep, setPlan, cooling, duoReady, unlock, SKILLS, STAGES, newGame, startStage, startRound, legal, perform, foeAct, realTarget, outcome, cheer, rest, talkFeel, remember, recall, memories, precious, feel, get, live, josa, clamp };
   if (typeof module !== 'undefined') module.exports = root.Rules;
 })(typeof window !== 'undefined' ? window : globalThis);
