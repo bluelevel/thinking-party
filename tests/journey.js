@@ -1,4 +1,4 @@
-// 처음부터 끝까지 한 여행. node tests/journey.js, WebGL까지 보려면 GLON=1
+// 처음부터 끝까지 한 여행. node tests/journey.js, WebGL까지 보려면 GLON=1 (그래픽 장치가 없으면 느리므로 ONLY=a처럼 하나씩 돌린다)
 const { chromium } = require('playwright');
 const S = process.env.S || require('os').tmpdir();
 const U = 'file://' + require('path').resolve(__dirname, '..') + '/index.html?fast' + (process.env.GLON ? '&gl' : '');
@@ -12,7 +12,7 @@ async function open(b, w, h, tag) {
 async function journey(b, w, h, tag) {
   const p = await open(b, w, h, tag), seen = [], t0 = Date.now();
   await p.click('#start');
-  while (Date.now() - t0 < 50000) {
+  while (Date.now() - t0 < (process.env.GLON ? 95000 : 50000)) {
     const place = await p.innerText('#place');
     const name = place.split(',')[0] + (place.includes('모닥불') ? place.split(',')[1] : '');
     if (seen[seen.length - 1] !== name) seen.push(name);
@@ -58,7 +58,7 @@ async function foes(b) { // 적 탭의 특징 설명
 }
 (async () => {
   const b = await chromium.launch({ args: ['--allow-file-access-from-files'] });
-  const run = (n, f) => f.catch(e => console.log(n, 'FAIL', e.message.slice(0, 200)));
-  await Promise.all([run('a', journey(b, 412, 840, 'a')), run('b', journey(b, 375, 553, 'b')), run('old', old(b)), run('win', win(b)), run('foes', foes(b))]);
+  const only = process.env.ONLY, run = (n, f) => (only && only !== n ? Promise.resolve() : f()).catch(e => console.log(n, 'FAIL', e.message.slice(0, 200)));
+  await Promise.all([run('a', () => journey(b, 412, 840, 'a')), run('b', () => journey(b, 375, 553, 'b')), run('old', () => old(b)), run('win', () => win(b)), run('foes', () => foes(b))]);
   await b.close();
 })();
