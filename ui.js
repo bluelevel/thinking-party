@@ -17,7 +17,7 @@
   // 배경 그림은 scenery.js. 떠다니는 빛(반딧불, 불티, 꽃잎)은 장면마다 CSS가 색을 바꾼다
   function scene(k) {
     if (document.body.dataset.scene === k) return;
-    document.body.dataset.scene = k; $('scene').innerHTML = Scenery.draw(k);
+    document.body.dataset.scene = k; $('scene').innerHTML = Scenery.draw(k); GL.scene?.(k);
   }
   $('motes').innerHTML = Array.from({ length: 16 }, (_, i) => `<i style="left:${(i * 37 + 5) % 100}%;top:${28 + i * 29 % 62}%;animation-delay:${-i * 1.7}s;animation-duration:${7 + i % 5 * 1.6}s;scale:${.6 + i % 4 * .28}"></i>`).join('');
   $('menu').innerHTML = Sprites.icon('gear');
@@ -152,7 +152,7 @@
       }
       if (loud && !['bolt', 'freeze', 'light', 'flame', 'thunder'].includes(act.skill)) FX.sound(loud); else if (loud) FX.sound('hit');
       if (act.skill === 'duo') FX.sound('guard');
-      for (const e of ev) if (e.type === 'down') { log(e.text); say(`<b>${esc(e.text)}</b>`); FX.sound('down'); }
+      for (const e of ev) if (e.type === 'down') { FX.fall(el(e.to)); log(e.text); say(`<b>${esc(e.text)}</b>`); FX.sound('down'); }
     });
     if (mate) el(mate)?.classList.remove('acting'); alive(me);
     for (const e of ev) if (e.type === 'poison' || e.type === 'rage') { log(`  ${e.text}`); if (e.type === 'rage') { say(`<b>${esc(e.text)}</b>`); FX.sound('growl'); FX.shake(8); await wait(1000); alive(me); } }
@@ -270,6 +270,10 @@
   const keep = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };
   function drawOptions() { $('volume').value = Math.round(FX.volume * 100); $('speed').textContent = `속도 ${FX.speed === 2 ? 2 : 1}배`; }
   $('volume').addEventListener('input', e => { FX.setVolume(e.target.value / 100); keep('party-volume', e.target.value); });
+  // 그래픽: 자동은 느리면 스스로 낮춘다
+  const GFX = { auto: '자동', high: '높음', low: '낮음' }; let gfx = GFX[keep('party-gfx')] ? keep('party-gfx') : 'auto';
+  const drawGfx = () => { $('gfx').textContent = `그래픽 ${GFX[gfx]}`; $('gfx').hidden = !GL.quality; }; drawGfx(); if (gfx !== 'auto') GL.quality?.(gfx);
+  $('gfx').addEventListener('click', () => { gfx = { auto: 'high', high: 'low', low: 'auto' }[gfx]; keep('party-gfx', gfx); GL.quality?.(gfx); drawGfx(); FX.sound('click'); });
   $('volume').addEventListener('change', () => FX.sound('hit')); // 놓으면 타격음으로 크기를 들려준다
   $('speed').addEventListener('click', () => { FX.speed = FX.speed === 2 ? 1 : 2; keep('party-speed', FX.speed); drawOptions(); FX.sound('click'); });
   if (keep('party-mute')) FX.setVolume(0);
@@ -368,6 +372,7 @@
   async function finish(me, won, loaded) {
     phase = 'end'; follow('play'); camp = null; turn = null; hush(); if (!loaded) FX.sound(won ? 'win' : 'lose'); if (won && !loaded) R.rest(S);
     document.body.classList.toggle('lost', !won); scene(won ? 'dawn' : R.STAGES[S.stage].key); drawUnits();
+    if (won && !loaded) FX.party();
     say(won ? '<b>승리</b> 재의 용을 물리쳤다.' : '<b>패배</b> 일행이 모두 쓰러졌다.');
     $('play').innerHTML = `<h2>${won ? '여행이 끝났다' : '다시 도전할까?'}</h2><p>${won ? '되찾은 다리를 건너 집으로 돌아간다. 동료들이 이번 여행을 돌아본다.' : '다른 명령을 내리거나 모닥불에서 다른 말을 건네 보자.'}</p>${won ? '<button type="button" class="go" id="again">기억을 안고 다시 떠나기</button> ' : Save.get('stage') ? '<button type="button" class="go" id="retry">이 전투 다시 하기</button> ' : ''}<button type="button" id="start">처음부터 다시</button>${won ? '<p class="thought" style="margin-top:8px">다시 떠나면 동료의 기억, 호감도, 합동기가 이어진다. 대신 적은 더 강해진다.</p>' : ''}`;
     if (!loaded) view = {}; drawMinds(); checkpoint();

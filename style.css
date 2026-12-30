@@ -32,6 +32,9 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 #stage{position:relative;flex:1;min-height:0;overflow:hidden;container-type:size;background:#51296f}
 #world,#fx,#motes{position:absolute;inset:0}#fx,#motes{pointer-events:none}#fx{z-index:6}
 #scene{position:absolute;left:-14px;top:-14px;width:calc(100% + 28px);height:calc(100% + 28px)}
+/* WebGL 캔버스: 뒤쪽은 배경, 앞쪽은 효과. 켜지면 그림 배경과 CSS 불빛을 감춘다 */
+#back{position:absolute;left:-14px;top:-14px;width:calc(100% + 28px);height:calc(100% + 28px);visibility:hidden;pointer-events:none}#front{position:absolute;inset:0;width:100%;height:100%;z-index:5;pointer-events:none}
+.gl #back{visibility:visible}.gl #scene{visibility:hidden}.gl #motes{display:none}
 #motes i{position:absolute;width:7px;height:7px;border-radius:50%;background:radial-gradient(#fff6c0 25%,#ffc860 45%,#ffc86000 72%);animation:mote 9s linear infinite;opacity:0;will-change:transform}
 [data-scene=camp] #motes i{background:radial-gradient(#ffe0a0 25%,#ff8a4a 45%,#ff8a4a00 72%)}[data-scene=bridge] #motes i{background:radial-gradient(#fff 25%,#d9a8ff 45%,#d9a8ff00 72%)}[data-scene=dawn] #motes i{background:#ffc0d0;border-radius:60% 10%}
 @keyframes mote{0%{transform:translate(0,30px);opacity:0}25%{opacity:.95}60%{transform:translate(26px,-40px);opacity:.5}80%{opacity:.9}100%{transform:translate(-8px,-100px);opacity:0}}

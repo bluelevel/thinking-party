@@ -1,7 +1,8 @@
 // 움직임과 소리. 소리는 파일 없이 브라우저가 그 자리에서 합성하므로 인터넷이 없어도 난다.
 window.FX = (() => {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const fx = { speed: 1, volume: 0.3 };
+  let speed = 1;
+  const fx = { volume: 0.3, get speed() { return speed; }, set speed(v) { speed = GL.speed = v; } };
   const wait = ms => new Promise(r => setTimeout(r, ms / fx.speed));
 
   // ---- 소리 ----
@@ -66,14 +67,14 @@ window.FX = (() => {
     layer.append(n); setTimeout(() => n.remove(), 1500); return n;
   }
   function burst(e, cls, n, size = 12, up = 0) {
-    if (calm) return; const c = spot(e);
+    if (calm) return; const c = spot(e); if (GL.on) return GL.burst(c, cls, n, size, up);
     for (let i = 0; i < n; i++) {
       const a = i / n * 6.28 + Math.random(), d = c.w * (.25 + Math.random() * .4), s = size * (.6 + Math.random() * .8);
       const p = piece(cls, c.x, c.y, s);
       anim(p, [{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d - up}px) scale(.2)`, opacity: 0 }], 420 + Math.random() * 260, { fill: 'forwards' });
     }
   }
-  const ring = (e, cls) => { if (calm) return; const c = spot(e); anim(piece('ring ' + cls, c.x, c.y, c.w * 1.1), [{ transform: 'translate(-50%,-50%) scale(.3)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(1.25)', opacity: 0 }], 520, { fill: 'forwards' }); };
+  const ring = (e, cls) => { if (calm) return; const c = spot(e); if (GL.on) return GL.ring(c, cls); anim(piece('ring ' + cls, c.x, c.y, c.w * 1.1), [{ transform: 'translate(-50%,-50%) scale(.3)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(1.25)', opacity: 0 }], 520, { fill: 'forwards' }); };
   fx.shake = px => anim(document.getElementById('world'), [0, -px, px, -px * .6, px * .5, 0].map((v, i) => ({ transform: `translate(${v}px,${i % 2 ? px * .4 : 0}px)` })), 280);
   // ---- 그림 효과: 한 번 나타났다 사라지는 SVG 조각 ----
   const HOLD = { fill: 'forwards' }, MID = 'translate(-50%,-50%) ';
@@ -84,29 +85,33 @@ window.FX = (() => {
   const CIRCLE = c => `<svg viewBox="0 0 100 100" fill="none" stroke="${c}"><circle cx="50" cy="50" r="47" stroke-width="3"/><circle cx="50" cy="50" r="39" stroke-width="1.500"/><path d="M50 11L84 70H16ZM50 89L16 30H84Z" stroke-width="2"/><circle cx="50" cy="50" r="13" stroke-width="2.500"/><circle cx="50" cy="50" r="43" stroke-width="4" stroke-dasharray="2 7"/></svg>`;
   const CRYSTAL = '<svg viewBox="0 0 100 100" stroke="#2a4a8a" stroke-width="2" stroke-linejoin="round"><path d="M50 2L66 34L60 96H40L34 34Z" fill="#c8f4ff"/><path d="M22 30L36 52L38 96H20L10 56Z" fill="#8fdcff"/><path d="M78 30L90 56L80 96H62L64 52Z" fill="#6fc4f4"/><path d="M50 2L66 34L50 42ZM22 30L36 52L24 58Z" fill="#fff" stroke="none"/></svg>';
   const CRACK = '<svg viewBox="0 0 100 100"><path d="M50 46L78 30 72 44 98 48 74 54 88 72 60 60 52 84 44 60 14 74 28 54 2 46 30 44 20 26Z" fill="#1c0f34" opacity=".7"/></svg>';
-  function flash(color, o = .5, ms = 260) { if (calm) return; const n = document.createElement('i'); n.className = 'flash'; n.style.background = color; layer.append(n); anim(n, [{ opacity: o }, { opacity: 0 }], ms, HOLD); setTimeout(() => n.remove(), 700); }
+  function flash(color, o = .5, ms = 260) { if (calm) return; if (GL.on) o *= .45; const n = document.createElement('i'); n.className = 'flash'; n.style.background = color; layer.append(n); anim(n, [{ opacity: o }, { opacity: 0 }], ms, HOLD); setTimeout(() => n.remove(), 700); }
   function zoom(e, k = 1.07, ms = 420) { const c = spot(e), w = document.getElementById('world'); w.style.transformOrigin = `${c.x}px ${c.y}px`; anim(w, [{ transform: 'scale(1)' }, { transform: `scale(${k})`, offset: .25 }, { transform: 'scale(1)' }], ms); }
-  function circle(e, c) { const p = spot(e), y = p.y + p.w * .42; decal(CIRCLE(c), p.x, y, p.w * 1.25, [{ transform: 'scaleY(.34) rotate(0deg) scale(.2)', opacity: 0 }, { transform: 'scaleY(.34) rotate(70deg) scale(1)', opacity: 1, offset: .3 }, { transform: 'scaleY(.34) rotate(150deg) scale(1)', opacity: 1, offset: .75 }, { transform: 'scaleY(.34) rotate(190deg) scale(1.25)', opacity: 0 }], 900, { easing: 'linear' }); }
-  function pillar(e) { if (calm) return; const c = spot(e), n = piece('pillar', c.x, c.y - c.w * .1, 10); n.style.width = c.w * .82 + 'px'; n.style.height = c.w * 1.7 + 'px'; anim(n, [{ transform: MID + 'scale(.2,1)', opacity: 0 }, { transform: MID + 'scale(1,1)', opacity: .9, offset: .25 }, { transform: MID + 'scale(.9,1)', opacity: .7, offset: .6 }, { transform: MID + 'scale(.1,1.05)', opacity: 0 }], 760, HOLD); }
-  function blast(e) { if (calm) return; const c = spot(e); anim(piece('blast', c.x, c.y, c.w * 1.5), [{ transform: MID + 'scale(.2)', opacity: 1 }, { transform: MID + 'scale(1)', opacity: 1, offset: .4 }, { transform: MID + 'scale(1.25)', opacity: 0 }], 460, HOLD); }
+  function circle(e, c) { if (calm) return; if (GL.on) return GL.circle(spot(e), c); const p = spot(e), y = p.y + p.w * .42; decal(CIRCLE(c), p.x, y, p.w * 1.25, [{ transform: 'scaleY(.34) rotate(0deg) scale(.2)', opacity: 0 }, { transform: 'scaleY(.34) rotate(70deg) scale(1)', opacity: 1, offset: .3 }, { transform: 'scaleY(.34) rotate(150deg) scale(1)', opacity: 1, offset: .75 }, { transform: 'scaleY(.34) rotate(190deg) scale(1.25)', opacity: 0 }], 900, { easing: 'linear' }); }
+  function pillar(e, gold) { if (calm) return; if (GL.on) return GL.pillar(spot(e), gold); const c = spot(e), n = piece('pillar', c.x, c.y - c.w * .1, 10); n.style.width = c.w * .82 + 'px'; n.style.height = c.w * 1.7 + 'px'; anim(n, [{ transform: MID + 'scale(.2,1)', opacity: 0 }, { transform: MID + 'scale(1,1)', opacity: .9, offset: .25 }, { transform: MID + 'scale(.9,1)', opacity: .7, offset: .6 }, { transform: MID + 'scale(.1,1.05)', opacity: 0 }], 760, HOLD); }
+  function blast(e, k) { if (calm) return; const c = spot(e); if (GL.on) return GL.blast(c, k); anim(piece('blast', c.x, c.y, c.w * 1.5), [{ transform: MID + 'scale(.2)', opacity: 1 }, { transform: MID + 'scale(1)', opacity: 1, offset: .4 }, { transform: MID + 'scale(1.25)', opacity: 0 }], 460, HOLD); }
   function slash(e, wide, c = wide ? '#ff9a3c' : '#7cc8ff') {
-    const p = spot(e), z = p.w * (wide ? 1.5 : 1.15), flip = e.closest('#foes') ? '' : 'scaleX(-1) ';
+    if (calm) return; if (GL.on) return GL.slash(spot(e), wide, c, !!e.closest('#foes')); const p = spot(e), z = p.w * (wide ? 1.5 : 1.15), flip = e.closest('#foes') ? '' : 'scaleX(-1) ';
     decal(ARC(c), p.x, p.y, z, [{ transform: flip + 'rotate(-60deg) scale(.5)', opacity: .4 }, { transform: flip + 'rotate(8deg) scale(1)', opacity: 1, offset: .4 }, { transform: flip + 'rotate(26deg) scale(1.08)', opacity: 0 }], wide ? 380 : 300);
     decal(HIT(c, '#fff0b0'), p.x, p.y, z * .8, [{ transform: 'scale(.2) rotate(0deg)', opacity: 0 }, { transform: 'scale(.3)', opacity: 1, offset: .3 }, { transform: 'scale(1) rotate(14deg)', opacity: 1, offset: .6 }, { transform: 'scale(1.1) rotate(18deg)', opacity: 0 }], wide ? 420 : 320);
   }
-  function crack(e) { const p = spot(e); decal(CRACK, p.x, p.y + p.w * .45, p.w * 1.5, [{ transform: 'scaleY(.34) scale(.3)', opacity: 1 }, { transform: 'scaleY(.34) scale(1)', opacity: 1, offset: .15 }, { transform: 'scaleY(.34) scale(1)', opacity: .9, offset: .6 }, { transform: 'scaleY(.34) scale(1)', opacity: 0 }], 900); }
+  function crack(e, hot) { if (calm) return; if (GL.on) return GL.crack(spot(e), hot); const p = spot(e); decal(CRACK, p.x, p.y + p.w * .45, p.w * 1.5, [{ transform: 'scaleY(.34) scale(.3)', opacity: 1 }, { transform: 'scaleY(.34) scale(1)', opacity: 1, offset: .15 }, { transform: 'scaleY(.34) scale(1)', opacity: .9, offset: .6 }, { transform: 'scaleY(.34) scale(1)', opacity: 0 }], 900); }
   async function shoot(from, to, cls, size, ms) {
-    if (calm) return; const a = spot(from), b = spot(to), p = piece(cls, a.x, a.y, size), dx = b.x - a.x, dy = b.y - a.y;
+    if (calm) return; if (GL.on) { GL.shoot(spot(from), spot(to), cls, size, ms); return wait(ms); } const a = spot(from), b = spot(to), p = piece(cls, a.x, a.y, size), dx = b.x - a.x, dy = b.y - a.y;
     for (let i = 1; i < 6; i++) setTimeout(() => { const t = i / 6, q = piece(cls, a.x + dx * t, a.y + dy * t - 34 * Math.sin(t * 3.14), size * .7); anim(q, [{ transform: MID + 'scale(1)', opacity: .75 }, { transform: MID + 'scale(.1)', opacity: 0 }], 300, HOLD); }, ms * i / 6 / fx.speed);
     anim(p, [{ transform: 'translate(-50%,-50%) scale(.4)' }, { transform: `translate(calc(-50% + ${dx / 2}px),calc(-50% + ${dy / 2 - 34}px)) scale(1)` }, { transform: `translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) scale(1.1)` }], ms, { easing: 'linear', fill: 'forwards' });
     await wait(ms); p.remove();
   }
   function strike(e) { // 번개 줄기
-    if (calm) return; const c = spot(e), n = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); let y = 0, d = `M${c.x} 0`;
+    if (calm) return; if (GL.on) return GL.strike(spot(e)); const c = spot(e), n = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); let y = 0, d = `M${c.x} 0`;
     while (y < c.y) { y += 24; d += `L${c.x + (Math.random() - .5) * 46} ${Math.min(y, c.y)}`; }
     n.setAttribute('class', 'zap'); n.innerHTML = `<path d="${d}" stroke="#8a5cf0" stroke-width="15" opacity=".5"/><path d="${d}" stroke="#a8c8ff" stroke-width="9"/><path d="${d}" stroke="#fff" stroke-width="4"/>`;
     layer.append(n); anim(n, [{ opacity: 1 }, { opacity: .2, offset: .3 }, { opacity: 1, offset: .45 }, { opacity: 0 }], 380, HOLD); setTimeout(() => n.remove(), 380 / fx.speed);
   }
+  const hit = (e, a, b, k) => { const p = spot(e); if (GL.on && !calm) return GL.hit(p, a, b); decal(HIT(a, b), p.x, p.y, p.w * k, [{ transform: 'scale(.2)', opacity: 1 }, { transform: 'scale(1) rotate(20deg)', opacity: 1, offset: .5 }, { transform: 'scale(1.1) rotate(30deg)', opacity: 0 }], 310); };
+  const crystal = e => { const p = spot(e); if (GL.on && !calm) return GL.ice(p); decal(CRYSTAL, p.x, p.y, p.w * 1.1, [{ transform: 'translateY(40%) scale(.6,.1)', opacity: 1 }, { transform: 'scale(1.06)', opacity: 1, offset: .3 }, { transform: 'scale(1)', opacity: 1, offset: .75 }, { transform: 'scale(1.1)', opacity: 0 }], 620); };
+  // WebGL에만 있는 연출. 없으면 조용히 넘어간다
+  const gather = (e, c, ms) => { if (GL.on && !calm) GL.gather(spot(e), c, ms / 1000); }, dim = (k, ms) => { if (GL.on && !calm) GL.dim(k, ms / 1000 / fx.speed); };
   const arm = (e, frames, ms) => anim(e.querySelector('.arm'), frames.map(d => ({ transform: `rotate(${d}deg)` })), ms);
 
   // 달려가 때리고 돌아온다. 맞는 순간 impact()를 부른다.
@@ -139,31 +144,31 @@ window.FX = (() => {
     switch (skill) {
       case 'slash': case 'axe': return melee(from, first, false, () => { slash(first); impact(); });
       case 'smash': case 'crush': return melee(from, first, true, () => { slash(first, true); crack(first); burst(first, 'dust', 9, 15); flash('#ffe0a0', .4); zoom(first); fx.shake(9); impact(); });
-      case 'duo': fx.sound('duo'); { const mate = document.querySelector('.unit.rina'); for (const u of [from, mate]) if (u) { circle(u, '#ffd76a'); pillar(u); } } await wait(620); return melee(from, first, true, () => { slash(first, true, '#ffd23c'); crack(first); pillar(first); burst(first, 'gold', 18, 16); flash('#fff3b0', .5, 420); zoom(first, 1.12, 600); fx.shake(12); impact(); });
+      case 'duo': fx.sound('duo'); dim(.75, 2000); gather(from, '#ffd24a', 600); { const mate = document.querySelector('.unit.rina'); for (const u of [from, mate]) if (u) { circle(u, '#ffd76a'); pillar(u, true); } } await wait(620); return melee(from, first, true, () => { slash(first, true, '#ffd23c'); crack(first, '#ffc83c'); pillar(first, true); burst(first, 'gold', 18, 16); flash('#fff3b0', .5, 420); zoom(first, 1.12, 600); fx.shake(12); impact(); });
       case 'flame': { // 세라의 불꽃이 카이의 칼에 옮겨붙고, 불꽃 칼로 내려친다
-        const mate = document.querySelector('.unit.sera'); circle(from, '#ff9a4a'); if (mate) { circle(mate, '#d0a8ff'); arm(mate, [0, -38, -30, 0], 620); await wait(260); await shoot(mate, from, 'flame', 40, 380); }
-        fx.sound('fire'); from.classList.add('ablaze'); burst(from, 'ember', 14, 14, 40); flash('#ff9a4a', .3); await wait(380);
-        await melee(from, first, true, () => { slash(first, true, '#ff5a2c'); blast(first); crack(first); burst(first, 'ember', 22, 20, 30); flash('#ffb04a', .55, 420); zoom(first, 1.12, 600); fx.sound('fire'); fx.shake(13); impact(); });
+        const mate = document.querySelector('.unit.sera'); dim(.8, 2700); circle(from, '#ff9a4a'); if (mate) { circle(mate, '#d0a8ff'); arm(mate, [0, -38, -30, 0], 620); await wait(260); await shoot(mate, from, 'flame', 40, 380); }
+        fx.sound('fire'); from.classList.add('ablaze'); gather(from, '#ff9a3c', 400); burst(from, 'ember', 14, 14, 40); flash('#ff9a4a', .3); await wait(380);
+        await melee(from, first, true, () => { slash(first, true, '#ff5a2c'); blast(first); setTimeout(() => blast(first), 130 / fx.speed); crack(first); burst(first, 'ember', 22, 20, 30); flash('#ffb04a', .55, 420); zoom(first, 1.12, 600); fx.sound('fire'); fx.shake(13); impact(); });
         from.classList.remove('ablaze'); return; }
       case 'vow': { // 카이와 리나가 빛의 원을 펼치고 모두를 감싼다
-        const mate = document.querySelector('.unit.rina'); for (const u of [from, mate]) if (u) { circle(u, '#ffd76a'); arm(u, [0, -38, -30, 0], 900); } fx.sound('cast'); await wait(520);
-        fx.sound('heal'); flash('#fff0b0', .5, 520); to.forEach((t, i) => setTimeout(() => { pillar(t); ring(t, 'gold'); burst(t, 'leaf', 9, 11, 44); }, i * 90 / fx.speed)); await wait(260); impact(); return wait(420); }
+        dim(.65, 1700); const mate = document.querySelector('.unit.rina'); for (const u of [from, mate]) if (u) { circle(u, '#ffd76a'); arm(u, [0, -38, -30, 0], 900); gather(u, '#ffe08a', 500); } fx.sound('cast'); await wait(520);
+        fx.sound('heal'); flash('#fff0b0', .5, 520); to.forEach((t, i) => setTimeout(() => { pillar(t, true); ring(t, 'gold'); burst(t, 'leaf', 9, 11, 44); }, i * 90 / fx.speed)); await wait(260); impact(); return wait(420); }
       case 'thunder': { // 번개가 보른의 도끼에 떨어지고, 보른이 내려찍으면 적 모두에게 번진다
-        const axe = document.querySelector('.unit.born'); await cast(from); if (!axe) { impact(); return; }
-        fx.sound('bolt'); strike(axe); flash('#d8ccff', .5, 340); axe.classList.add('charged'); circle(axe, '#a8c8ff'); burst(axe, 'orb', 12); await wait(480);
-        await melee(axe, to[Math.floor(to.length / 2)] || first, true, () => { fx.sound('bolt'); to.forEach(t => { strike(t); crack(t); burst(t, 'orb', 10, 14); }); flash('#e8e0ff', .6, 420); fx.shake(15); impact(); });
+        const axe = document.querySelector('.unit.born'); dim(.85, 2700); await cast(from); if (!axe) { impact(); return; }
+        fx.sound('bolt'); strike(axe); flash('#d8ccff', .5, 340); axe.classList.add('charged'); gather(axe, '#a8c8ff', 480); circle(axe, '#a8c8ff'); burst(axe, 'orb', 12); await wait(480);
+        await melee(axe, to[Math.floor(to.length / 2)] || first, true, () => { fx.sound('bolt'); to.forEach(t => { strike(t); crack(t, '#8a9aff'); burst(t, 'orb', 10, 14); }); flash('#e8e0ff', .6, 420); fx.shake(15); impact(); });
         axe.classList.remove('charged'); return; }
       case 'bite': fx.sound('growl'); return melee(from, first, from.classList.contains('big'), () => { slash(first, false, '#ff5a5a'); if (from.classList.contains('big')) fx.shake(9); impact(); });
       case 'sweep': fx.sound('taunt'); await anim(pic(from), [{ transform: 'none' }, { transform: 'translateY(-42px)' }, { transform: 'none' }], 460, { easing: 'ease-in-out' })?.finished; to.forEach(t => { crack(t); burst(t, 'dust', 7, 16); }); flash('#ff7a5a', .35); fx.shake(13); impact(); return wait(250);
       case 'breath': { // 용의 불숨: 모두에게 불덩이가 쏟아진다
-        fx.sound('taunt'); circle(from, '#ff8a4a'); await anim(pic(from), [{ transform: 'none' }, { transform: 'translateY(-14px) scale(1.06)' }, { transform: 'translateY(-4px) scale(1.03) rotate(-4deg)' }], 620)?.finished;
-        flash('#ff6a2c', .45, 500); for (let i = 0; i < 3; i++) to.forEach(t => setTimeout(() => shoot(from, t, 'flame', 44, 330), i * 90 / fx.speed)); await wait(430);
-        fx.sound('fire'); to.forEach(t => { blast(t); burst(t, 'ember', 9, 14, 20); }); fx.shake(14); impact(); return wait(320); }
-      case 'fire': await cast(from); await shoot(from, first, 'flame', 48, 330); fx.sound('fire'); blast(first); flash('#ff9a4a', .45); zoom(first, 1.05); burst(first, 'ember', 16, 18, 26); fx.shake(6); impact(); return wait(200);
-      case 'spark': await cast(from); await shoot(from, first, 'orb', 26, 260); { const p = spot(first); decal(HIT('#8a5cf0', '#e0ccff'), p.x, p.y, p.w * .8, [{ transform: 'scale(.2)', opacity: 1 }, { transform: 'scale(1)', opacity: 1, offset: .5 }, { transform: 'scale(1.1)', opacity: 0 }], 300); } burst(first, 'orb', 8); impact(); return wait(150);
-      case 'light': await cast(from); await shoot(from, first, 'glow', 30, 230); fx.sound('light'); { const p = spot(first); decal(HIT('#ffcf4a', '#fff6c8'), p.x, p.y, p.w * .85, [{ transform: 'scale(.2)', opacity: 1 }, { transform: 'scale(1) rotate(20deg)', opacity: 1, offset: .5 }, { transform: 'scale(1.1) rotate(30deg)', opacity: 0 }], 320); } burst(first, 'glow', 9); impact(); return wait(150);
-      case 'freeze': await cast(from); await shoot(from, first, 'ice', 28, 280); fx.sound('ice'); { const p = spot(first); decal(CRYSTAL, p.x, p.y, p.w * 1.1, [{ transform: 'translateY(40%) scale(.6,.1)', opacity: 1 }, { transform: 'scale(1.06)', opacity: 1, offset: .3 }, { transform: 'scale(1)', opacity: 1, offset: .75 }, { transform: 'scale(1.1)', opacity: 0 }], 620); } flash('#bfeaff', .4); burst(first, 'ice', 14, 16); impact(); return wait(200);
-      case 'bolt': await cast(from); fx.sound('bolt'); flash('#d8ccff', .45, 340); to.forEach(strike); fx.shake(7); to.forEach(t => burst(t, 'orb', 8)); impact(); return wait(250);
+        fx.sound('taunt'); dim(.6, 1700); gather(from, '#ff8a3c', 600); circle(from, '#ff8a4a'); await anim(pic(from), [{ transform: 'none' }, { transform: 'translateY(-14px) scale(1.06)' }, { transform: 'translateY(-4px) scale(1.03) rotate(-4deg)' }], 620)?.finished;
+        flash('#ff6a2c', .45, 500); if (GL.on && !calm) { const m = spot(from); m.y -= m.w * .02; m.x -= m.w * .2; to.forEach(t => GL.jet(m, spot(t))); } else for (let i = 0; i < 3; i++) to.forEach(t => setTimeout(() => shoot(from, t, 'flame', 44, 330), i * 90 / fx.speed)); await wait(430);
+        fx.sound('fire'); to.forEach(t => { blast(t, .55); burst(t, 'ember', 9, 14, 20); }); fx.shake(14); impact(); return wait(320); }
+      case 'fire': await cast(from); await shoot(from, first, 'flame', 48, 330); fx.sound('fire'); blast(first); crack(first); flash('#ff9a4a', .45); zoom(first, 1.05); burst(first, 'ember', 16, 18, 26); fx.shake(6); impact(); return wait(200);
+      case 'spark': await cast(from); await shoot(from, first, 'orb', 26, 260); hit(first, '#8a5cf0', '#e0ccff', .8); burst(first, 'orb', 8); impact(); return wait(150);
+      case 'light': await cast(from); await shoot(from, first, 'glow', 30, 230); fx.sound('light'); hit(first, '#ffcf4a', '#fff6c8', .85); burst(first, 'glow', 9); impact(); return wait(150);
+      case 'freeze': await cast(from); await shoot(from, first, 'ice', 28, 280); fx.sound('ice'); crystal(first); flash('#bfeaff', .4); burst(first, 'ice', 14, 16); impact(); return wait(200);
+      case 'bolt': await cast(from); fx.sound('bolt'); dim(.55, 700); flash('#d8ccff', .4, 340); to.forEach((t, i) => i ? setTimeout(() => strike(t), i * 80 / fx.speed) : strike(t)); fx.shake(7); to.forEach(t => burst(t, 'orb', 8)); impact(); return wait(250);
       case 'heal': case 'healall': case 'potion': await cast(from); fx.sound('heal'); to.forEach(t => { pillar(t); circle(t, '#8ffbd0'); burst(t, 'leaf', 10, 11, 44); }); impact(); return wait(250);
       case 'guard': fx.sound('guard'); ring(from, 'mp'); impact(); return wait(250);
       case 'cover': fx.sound('guard'); anim(pic(from), [{ transform: 'none' }, { transform: `translateX(${(spot(first).x - spot(from).x) * .55}px)` }, { transform: 'none' }], 620); ring(first, 'gold'); impact(); return wait(450);
@@ -176,6 +181,9 @@ window.FX = (() => {
     anim(pic(e), [{ transform: 'none', filter: 'brightness(2.6)' }, { transform: `translateX(${side * (big ? 24 : 13)}px) rotate(${side * (big ? 8 : 4)}deg)`, filter: 'brightness(1)' }, { transform: 'none', filter: 'none' }], big ? 380 : 270);
     burst(e, 'spark', big ? 10 : 6, 9);
   };
+  // 쓰러진 자리에서 빛과 연기가 흩어진다
+  fx.fall = e => { if (GL.on && !calm && e) GL.soul(spot(e)); };
+  fx.party = () => { if (GL.on && !calm) GL.party(); };
   fx.wait = wait; fx.unlockAudio = audio; fx.state = () => ac && ac.state; fx.names = Object.keys(SOUNDS);
   return fx;
 })();
