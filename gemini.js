@@ -3,7 +3,7 @@
 window.GEMINI = {
   host: 'bluelevel.github.io',
   model: 'gemini-3.5-flash-lite',
-  siteKey: '', // reCAPTCHA Enterprise 사이트 키. 비어 있으면 Gemini를 쓰지 않는다
+  siteKey: '6LeDbVQuAAAAAH4_yJS41InPQIpSwFcuXymJ1lOt', // reCAPTCHA Enterprise 사이트 키. 비어 있으면 Gemini를 쓰지 않는다
   config: {
     apiKey: 'AIzaSyBHHDZS6syd1KQkp6KvXol58fwqh2S1Pmc',
     authDomain: 'ai-game-studio-5d7d6.firebaseapp.com',
