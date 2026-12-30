@@ -234,7 +234,7 @@ float h=f*(1.15-x*.45)*(.55+n);gl_FragColor=vec4(ramp(h)*f*e,f*e*.25);}`,
       if (G.back && !back.lost && (tick % 2 || lights.length || waves.length)) { drawBack(shown); shown = 0; } shown += real;
     } catch (e) { console.warn('WebGL 끔', e); G.on = false; hideBack(); auto = 'off'; }
     // 느리면 한 단계씩 낮춘다. 가장 낮은 단계에서도 느리면 배경을 그림으로 되돌린다
-    if (auto === true && real > 0 && real < .1) { slow = slow * .96 + real * .04; if (now - G.eased > 1.2 && slow > .027) { G.eased = now; if (G.level > 0) { G.level--; slow = .016; paint(); } else if (G.back && slow > .042) { hideBack(); auto = 'off'; } } }
+    if (auto === true && real > 0 && real < .1) { slow = slow * .96 + real * .04; if (now - G.eased > 1.2 && slow > .027) { G.eased = now; if (G.level > 0) { G.level--; slow = .016; paint(); } else if (G.back && slow > .042) { hideBack(); auto = 'off'; Skin.stop?.(); } } }
   }
   G.eased = 2; // 처음 몇 초는 불러오느라 느린 것이라 재지 않는다
   // 메뉴의 그래픽 설정: auto 자동, high 높음, low 낮음

@@ -19,7 +19,7 @@
 ## 구조
 빌드 없는 HTML/CSS/JS. 저장소 최상위가 그대로 게임이다.
 
-- `rules.js` 규칙, `ai.js` 성격과 AI 연결, `lines.js` 저장된 대사, `ui.js` 화면, `fx.js` 동작과 효과음, `gl.js` WebGL 효과, `music.js` 배경 음악, `save.js` 저장, `tests/` 시험
+- `rules.js` 규칙, `ai.js` 성격과 AI 연결, `lines.js` 저장된 대사, `ui.js` 화면, `fx.js` 동작과 효과음, `gl.js` WebGL 효과, `heroes.js`와 `sprites.js` 캐릭터 그림, `skin.js` WebGL 캐릭터, `music.js` 배경 음악, `save.js` 저장, `tests/` 시험
 - `gemini.js` 폰 버전 AI 설정 (모두 공개값), `vendor/firebase/` Firebase JS SDK 13.5.1 (Apache-2.0)
 - `sprites.js` 캐릭터와 아이콘, `scenery.js` 배경 일곱 장면 (모두 코드로 그린 SVG)
 - `sw.js`, `manifest.webmanifest`, `icons/` 설치와 오프라인

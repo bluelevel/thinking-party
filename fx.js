@@ -59,7 +59,7 @@ window.FX = (() => {
 
   // ---- 움직임 ----
   const stage = document.getElementById('stage'), layer = document.getElementById('fx');
-  const pic = e => e.querySelector('svg');
+  const pic = e => e.querySelector('.pic');
   function spot(e) { const s = stage.getBoundingClientRect(), r = pic(e).getBoundingClientRect(); return { x: r.left - s.left + r.width / 2, y: r.top - s.top + r.height * .55, w: r.width }; }
   function anim(node, frames, ms, opt) { return node && !calm ? node.animate(frames, { duration: ms / fx.speed, easing: 'ease-out', ...opt }) : null; }
   function piece(cls, x, y, size) {
@@ -85,7 +85,7 @@ window.FX = (() => {
   const CIRCLE = c => `<svg viewBox="0 0 100 100" fill="none" stroke="${c}"><circle cx="50" cy="50" r="47" stroke-width="3"/><circle cx="50" cy="50" r="39" stroke-width="1.500"/><path d="M50 11L84 70H16ZM50 89L16 30H84Z" stroke-width="2"/><circle cx="50" cy="50" r="13" stroke-width="2.500"/><circle cx="50" cy="50" r="43" stroke-width="4" stroke-dasharray="2 7"/></svg>`;
   const CRYSTAL = '<svg viewBox="0 0 100 100" stroke="#2a4a8a" stroke-width="2" stroke-linejoin="round"><path d="M50 2L66 34L60 96H40L34 34Z" fill="#c8f4ff"/><path d="M22 30L36 52L38 96H20L10 56Z" fill="#8fdcff"/><path d="M78 30L90 56L80 96H62L64 52Z" fill="#6fc4f4"/><path d="M50 2L66 34L50 42ZM22 30L36 52L24 58Z" fill="#fff" stroke="none"/></svg>';
   const CRACK = '<svg viewBox="0 0 100 100"><path d="M50 46L78 30 72 44 98 48 74 54 88 72 60 60 52 84 44 60 14 74 28 54 2 46 30 44 20 26Z" fill="#1c0f34" opacity=".7"/></svg>';
-  function flash(color, o = .5, ms = 260) { if (calm) return; if (GL.on) o *= .45; const n = document.createElement('i'); n.className = 'flash'; n.style.background = color; layer.append(n); anim(n, [{ opacity: o }, { opacity: 0 }], ms, HOLD); setTimeout(() => n.remove(), 700); }
+  function flash(color, o = .5, ms = 260) { if (calm) return; Skin.flash(color, o); if (GL.on) o *= .45; const n = document.createElement('i'); n.className = 'flash'; n.style.background = color; layer.append(n); anim(n, [{ opacity: o }, { opacity: 0 }], ms, HOLD); setTimeout(() => n.remove(), 700); }
   function zoom(e, k = 1.07, ms = 420) { const c = spot(e), w = document.getElementById('world'); w.style.transformOrigin = `${c.x}px ${c.y}px`; anim(w, [{ transform: 'scale(1)' }, { transform: `scale(${k})`, offset: .25 }, { transform: 'scale(1)' }], ms); }
   function circle(e, c) { if (calm) return; if (GL.on) return GL.circle(spot(e), c); const p = spot(e), y = p.y + p.w * .42; decal(CIRCLE(c), p.x, y, p.w * 1.25, [{ transform: 'scaleY(.34) rotate(0deg) scale(.2)', opacity: 0 }, { transform: 'scaleY(.34) rotate(70deg) scale(1)', opacity: 1, offset: .3 }, { transform: 'scaleY(.34) rotate(150deg) scale(1)', opacity: 1, offset: .75 }, { transform: 'scaleY(.34) rotate(190deg) scale(1.25)', opacity: 0 }], 900, { easing: 'linear' }); }
   function pillar(e, gold) { if (calm) return; if (GL.on) return GL.pillar(spot(e), gold); const c = spot(e), n = piece('pillar', c.x, c.y - c.w * .1, 10); n.style.width = c.w * .82 + 'px'; n.style.height = c.w * 1.7 + 'px'; anim(n, [{ transform: MID + 'scale(.2,1)', opacity: 0 }, { transform: MID + 'scale(1,1)', opacity: .9, offset: .25 }, { transform: MID + 'scale(.9,1)', opacity: .7, offset: .6 }, { transform: MID + 'scale(.1,1.05)', opacity: 0 }], 760, HOLD); }

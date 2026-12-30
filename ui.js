@@ -29,7 +29,7 @@
   const status = u => u.side === 'foe'
     ? (u.hp <= 0 ? '' : u.frozen ? '얼어붙음' : plotting ? '작전 짜는 중' : u.intent.sweep ? u.breath ? '불숨 준비' : '전체 공격 준비' : `${R.realTarget(S, u)?.name || ''} 노림`)
     : [u.taunt && '도발', u.guard && '방어', u.coverBy && '보호받음'].filter(Boolean).join(' ');
-  const unitHtml = u => `<button type="button" class="unit ${u.kind || u.id}${u.big ? ' big' : ''}" data-id="${u.id}" tabindex="-1"><span class="fig"><i class="shade"></i>${Sprites.svg(u.kind || u.id, u.id)}</span><span class="tag"><b>${u.name}</b><span class="bar hpbar"><s></s><i></i><span class="hp"></span></span>${u.mmax ? bar(u.mp, u.mmax, 'mp') : ''}</span><span class="aim"></span></button>`;
+  const unitHtml = u => `<button type="button" class="unit ${u.kind || u.id}${u.big ? ' big' : ''}" data-id="${u.id}" tabindex="-1"><span class="fig"><i class="shade"></i><span class="pic">${Sprites.svg(u.kind || u.id, u.id)}</span></span><span class="tag"><b>${u.name}</b><span class="bar hpbar"><s></s><i></i><span class="hp"></span></span>${u.mmax ? bar(u.mp, u.mmax, 'mp') : ''}</span><span class="aim"></span></button>`;
   const aimHtml = (u, st) => { const t = u.side === 'foe' && !u.frozen && !plotting && u.hp > 0 && phase === 'battle' && !u.intent.sweep && R.realTarget(S, u); return t ? `${Sprites.face(t.id)}<span>노림</span>` : st ? `<span>${st}</span>` : ''; };
   // 얼굴 표정: 쓰러짐, 다침, 카이와 친함, 평소
   const mood = u => u.hp <= 0 ? 'down' : u.hp / u.max < .3 ? 'hurt' : u.rel?.kai >= 70 ? 'joy' : 'norm';
@@ -358,7 +358,7 @@
     }
     checkpoint();
   }
-  function drawCampScene() { follow('play'); scene('camp'); $('fire').innerHTML = FIRE; $('fire').hidden = false; drawUnits(); drawCamp(); drawMinds(); }
+  function drawCampScene() { Skin.prepare?.(R.STAGES[S.stage + 1]); follow('play'); scene('camp'); $('fire').innerHTML = FIRE; $('fire').hidden = false; drawUnits(); drawCamp(); drawMinds(); }
   function drawCamp() {
     $('play').innerHTML = `<h2>모닥불 앞에서</h2><div class="chips" style="margin:0 0 8px">${MATES.map(id => `<button type="button" data-talk="${id}" aria-pressed="${camp.who === id}">${Sprites.face(id, id, mood(R.get(S, id)))}${R.get(S, id).name}</button>`).join('')}</div>
       <ul class="chat" id="chat"></ul><form id="talkform"><label for="talk">${R.get(S, camp.who).name}에게 할 말</label><div class="say"><input id="talk" maxlength="80" autocomplete="off" placeholder="예: 아까는 고마웠어"><button>말하기</button></div></form>
@@ -391,7 +391,7 @@
 
   function title() {
     const old = Save.get('auto');
-    follow('play'); S = R.newGame(7); scene('forest'); drawUnits(); drawMinds();
+    follow('play'); S = R.newGame(7); scene('forest'); Skin.prepare?.(R.STAGES[0]); drawUnits(); drawMinds();
     $('play').innerHTML = `<p class="lead">동료는 스스로 생각하고 기억한다.<br>명령을 거부하기도 한다.</p>${old ? `<button type="button" class="go" id="resume">이어하기</button> <button type="button" id="start">새로 시작</button><p class="thought" style="margin-top:8px">${summary(old)}</p>` : '<button type="button" class="go" id="start">전투 시작</button>'}${WEB && Brain.hasGemini() ? '<p class="thought" style="margin-top:8px">동료에게 쓴 말은 AI가 대답하도록 Google(Gemini)로 전송되고, Google 서비스 개선에 쓰일 수 있다. 이름이나 연락처 같은 개인정보는 쓰지 말자. 메뉴에서 AI를 끌 수 있다.</p>' : ''}`;
   }
   // ---- 저장과 불러오기 ----
