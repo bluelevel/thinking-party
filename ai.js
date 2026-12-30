@@ -40,7 +40,8 @@ ${fight && u.id !== 'rina' ? '지금은 적에게 외치는 말이다. 동료를
     return `너는 판타지 게임의 등장인물이다. 항상 이 인물로서 생각하고 한국어로만 말한다.
 인물: ${p.who}
 일행: 카이(대장, 검사), 리나(치유사), 보른(전사), 세라(마법사)
-대사는 짧은 입말로 한다. 설명하거나 상황을 해설하지 않는다. 숫자나 게임 용어(HP, MP)를 대사에 넣지 않는다.`;
+대사는 짧은 입말로 한다. 설명하거나 상황을 해설하지 않는다. 숫자나 게임 용어(HP, MP)를 대사에 넣지 않는다.
+속마음과 대사 모두 욕설, 비속어, 성별을 깔보는 말을 쓰지 않는다. 투덜거려도 아이가 봐도 되는 말만 쓴다.`;
   }
   // 소중한 추억과 최근 기억을 나눠서 알려 준다
   function memo(u) {
@@ -130,12 +131,17 @@ JSON으로 답하라: thought(남에게 말하지 않는 솔직한 속마음, �
   // Gemini가 모르는 글자 수 제한은 빼고 보낸다
   const plain = o => Array.isArray(o) ? o.map(plain) : o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).filter(([k]) => k !== 'minLength' && k !== 'maxLength').map(([k, v]) => [k, plain(v)])) : o;
   let tired = 0;
+  const WAIT = 9000; // 대개 1~8초. 넘기면 저장된 행동으로 넘어가 전투가 멈추지 않게 한다
+  // 모델이 가끔 욕설을 쓴다. 섞인 답은 버리고 저장된 행동과 대사를 쓴다
+  const RUDE = /(저|그|썅|쌍|미친|망할|썩을)\s?년(?![도간대])|이년(?!간|\s?(전|동안|만))|씨발|시발(?!점)|병신|지랄|좆|개새|[이저그]\s?새끼|창녀/;
   async function askGemini(system, user, schema, ms) {
     try {
       const m = fire.ai.getGenerativeModel(fire.svc, { model: root.GEMINI.model, systemInstruction: system,
-        generationConfig: { temperature: 0.9, maxOutputTokens: 1024, responseMimeType: 'application/json', responseJsonSchema: plain(schema), thinkingConfig: { thinkingLevel: 'MINIMAL' } } });
-      const r = await m.generateContent(user, { timeout: Math.min(ms || 15000, 15000) });
-      const j = JSON.parse(r.response.text()); tired = 0; return j;
+        generationConfig: { temperature: 0.9, maxOutputTokens: 2048, responseMimeType: 'application/json', responseJsonSchema: plain(schema), thinkingConfig: { thinkingLevel: 'MINIMAL' } } });
+      const r = await m.generateContent(user, { timeout: Math.min(ms || WAIT, WAIT) });
+      const text = r.response.text(), j = JSON.parse(text); tired = 0;
+      if (RUDE.test(text)) throw new Error('거친 말이 섞임');
+      return j;
     } catch (e) {
       const status = e.customErrorData && e.customErrorData.status;
       console.warn('Gemini 응답 실패', status || '', e.message);
@@ -300,7 +306,7 @@ ${foes.filter(f => FOE_TALK[f.id]).map(f => `[${f.name}의 말투] ${FOE_TALK[f.
 각자 자기 성격과 지금 상황에 맞게 이번에 누구를 칠지 정하라. 서로 다른 이유로 움직인다.
 JSON으로 답하라. 적마다 thought(왜 그 상대인지 속마음, 열 단어 이내의 짧은 한 문장), target(상대 이름${foes.some(R.canSweep) ? ` 또는 "${SWEEP}"` : ''}), line(말투가 적힌 적만, 공격하며 그 상대에게 자기 말투로 외치는 짧은 한마디)`;
   }
-  const PLOT = '너는 판타지 게임에서 적 무리를 맡는다. 각 적의 성격대로 생각하고 한국어로만 답한다. 숫자나 게임 용어를 말하지 않는다.';
+  const PLOT = '너는 판타지 게임에서 적 무리를 맡는다. 각 적의 성격대로 생각하고 한국어로만 답한다. 숫자나 게임 용어를 말하지 않는다. 악당이라도 욕설, 비속어, 성별을 깔보는 말은 쓰지 않는다.';
   // 이번 라운드의 작전. 규칙이 정한 기본 작전이 이미 있으므로, AI가 실패하면 그대로 둔다.
   async function plot(s) {
     const foes = live(s.foes), base = {}, t0 = Date.now();
