@@ -81,7 +81,7 @@ ${resting(u)}할 수 있는 행동:\n${legal(s, id).map(a => `- ${a.label} (${a.
 ${voice(u, true)}
 적은 아군이 모두 움직인 뒤에 공격한다. 그래서 적을 먼저 쓰러뜨리면 그 적의 공격도 사라진다. 처치 확률이 있는 공격이 있으면, 위급해도 방어만 하지 말고 마무리를 노릴지 따져 봐라.
 네 성격, 관계, 기억, 명령을 모두 따져 행동 하나를 골라라. 명령은 보통 따르지만, 네 성격이나 상황에 맞지 않으면 거부해도 된다.
-JSON으로 답하라: thought(남에게 말하지 않는 솔직한 속마음, 혼잣말로 짧게 한 문장${id === 'sera' ? '. 겉으로 하는 말과 달리 동료를 아끼는 진심을 드러낸다' : ''}), order(카이의 명령을 "따름" 또는 "거부"), action(위 목록의 행동 이름), line(고른 행동을 하며 ${u.name}의 말투로 내뱉는 짧고 재치 있는 한마디, 스무 자 안팎)`;
+JSON으로 답하라: thought(남에게 말하지 않는 솔직한 속마음, 혼잣말로 열 단어 이내의 짧은 한 문장${id === 'sera' ? '. 겉으로 하는 말과 달리 동료를 아끼는 진심을 드러낸다' : ''}), order(카이의 명령을 "따름" 또는 "거부"), action(위 목록의 행동 이름), line(고른 행동을 하며 ${u.name}의 말투로 내뱉는 짧고 재치 있는 한마디, 스무 자 안팎)`;
   }
   const str = max => ({ type: 'string', minLength: 2, maxLength: max });
   const obj = props => ({ type: 'object', properties: props, required: Object.keys(props), additionalProperties: false });
@@ -131,7 +131,9 @@ JSON으로 답하라: thought(남에게 말하지 않는 솔직한 속마음, �
   // Gemini가 모르는 글자 수 제한은 빼고 보낸다
   const plain = o => Array.isArray(o) ? o.map(plain) : o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).filter(([k]) => k !== 'minLength' && k !== 'maxLength').map(([k, v]) => [k, plain(v)])) : o;
   let tired = 0;
-  const WAIT = 9000; // 대개 1~8초. 넘기면 저장된 행동으로 넘어가 전투가 멈추지 않게 한다
+  const WAIT = 9000; // 대개 1~8초
+  // 앞사람의 연출이 끝난 뒤 더 기다려 주는 시간. 넘기면 저장된 행동으로 넘어간다
+  const patience = () => link.gemini ? 2000 : 8000;
   // 모델이 가끔 욕설을 쓴다. 섞인 답은 버리고 저장된 행동과 대사를 쓴다
   const RUDE = /(저|그|썅|쌍|미친|망할|썩을)\s?년(?![도간대])|이년(?!간|\s?(전|동안|만))|씨발|시발(?!점)|병신|지랄|좆|개새|[이저그]\s?새끼|창녀/;
   async function askGemini(system, user, schema, ms) {
@@ -308,14 +310,20 @@ ${foes.filter(f => FOE_TALK[f.id]).map(f => `[${f.name}의 말투] ${FOE_TALK[f.
 JSON으로 답하라. 적마다 thought(왜 그 상대인지 속마음, 열 단어 이내의 짧은 한 문장), target(상대 이름${foes.some(R.canSweep) ? ` 또는 "${SWEEP}"` : ''}), line(말투가 적힌 적만, 공격하며 그 상대에게 자기 말투로 외치는 짧은 한마디)`;
   }
   const PLOT = '너는 판타지 게임에서 적 무리를 맡는다. 각 적의 성격대로 생각하고 한국어로만 답한다. 숫자나 게임 용어를 말하지 않는다. 악당이라도 욕설, 비속어, 성별을 깔보는 말은 쓰지 않는다.';
-  // 이번 라운드의 작전. 규칙이 정한 기본 작전이 이미 있으므로, AI가 실패하면 그대로 둔다.
-  async function plot(s) {
-    const foes = live(s.foes), base = {}, t0 = Date.now();
-    for (const f of foes) base[f.id] = { thought: f.intent.sweep ? f.breath ? '모조리 태워 버린다.' : '한꺼번에 쓸어버린다.' : `${josa(names[f.intent.target], '을를')} 노린다.`, line: pick(GRUNT[f.id]), by: 'rule' };
+  // 규칙이 정한 기본 작전
+  function basePlot(s) {
+    const base = {};
+    for (const f of live(s.foes)) base[f.id] = { thought: f.intent.sweep ? f.breath ? '모조리 태워 버린다.' : '한꺼번에 쓸어버린다.' : `${josa(names[f.intent.target], '을를')} 노린다.`, line: pick(GRUNT[f.id]), by: 'rule' };
+    return base;
+  }
+  // 이번 라운드의 작전. AI가 실패하거나 늦으면(still이 거짓) 기본 작전을 그대로 둔다.
+  async function plot(s, still = () => true) {
+    const foes = live(s.foes), base = basePlot(s), t0 = Date.now();
     if (!link.live) return base;
     try {
       const j = await ask(null, foePrompt(s), obj(Object.fromEntries(foes.map(f => [f.id, obj({ thought: str(80),
         target: { type: 'string', enum: [...live(s.party).map(p => p.name), ...(R.canSweep(f) ? [SWEEP] : [])] }, ...(FOE_TALK[f.id] ? { line: str(30) } : {}) })]))), 45000, PLOT, 420);
+      if (!still()) return base;
       const plan = {};
       for (const f of foes) { const p = j[f.id] || {}; plan[f.id] = p.target === SWEEP ? { sweep: true } : { target: Object.keys(names).find(k => names[k] === p.target) }; }
       const ok = R.setPlan(s, plan), ms = Date.now() - t0;
@@ -358,10 +366,11 @@ JSON으로 답하라: line(대사 한두 문장, 쉰 자 안팎으로 짧게)`, 
     return FEEL[j.kind] || 0;
   }
   const LIKING = ['아직 어렵고 불편해한다.', '나쁘지 않게 생각한다.', '무척 좋아하고 믿는다.'];
+  const guess = text => /고마|고맙|잘했|미안|믿|든든|최고|수고|괜찮/.test(text) ? 3 : /멍청|못하|못해|한심|실망|쓸모|겁쟁이/.test(text) ? -3 : 0;
   async function campReply(s, id, text, history) {
     const u = get(s, id);
     if (link.live) try {
-      const feeling = await judge(text);
+      const sense = judge(text).catch(() => null); // 말의 종류와 대답을 한꺼번에 물어 기다림을 줄인다
       const about = Object.keys(u.rel).filter(k => k !== 'kai' && text.includes(names[k])); // 말에 나온 동료
       const j = await ask(id, `${minds(u)}\n\n${voice(u)}
 모닥불 앞에서 카이와 둘이 이야기하는 중이다.${about.map(k => ` 너는 지금 ${josa(names[k], '을를')} ${LIKING[near(u.rel[k])]}`).join('')}
@@ -371,10 +380,10 @@ ${history.slice(-4).map(h => `${h.who}: ${h.text}`).join('\n')}
 카이가 방금 한 말에 딱 맞게 대답하라. 질문이면 질문에 답하고, 다른 이야기로 새지 않는다.
 JSON으로 답하라: heard(카이가 한 말의 뜻을 짧게), line(${u.name}의 말투로 하는 대답 한두 문장, 쉰 자 안팎으로 짧게)`,
         obj({ heard: str(40), line: str(150) }));
-      return { line: spoke(id, clean(j.line)), feeling, by: 'ai' };
+      const feeling = await sense;
+      return { line: spoke(id, clean(j.line)), feeling: feeling ?? guess(text), by: 'ai' };
     } catch { /* 아래 기본 대사 */ }
-    const good = /고마|고맙|잘했|미안|믿|든든|최고|수고|괜찮/.test(text), bad = /멍청|못하|못해|한심|실망|쓸모|겁쟁이/.test(text);
-    const f = good ? 3 : bad ? -3 : 0;
+    const f = guess(text);
     // 다른 동료 이야기면 그 사이에 맞게, 아는 낱말이 있으면 그 이야기로, 없으면 말의 뜻에 맞게 답한다
     const who = !f && Object.keys(L.ABOUT[id]).find(k => text.includes(names[k]) || k === 'born' && /아저씨/.test(text)), topic = !f && !who && L.TALK.find(t => t[0].test(text));
     const from = who ? L.ABOUT[id][who][['far', 'mid', 'near'][near(u.rel[who])]] : topic ? topic[1][id] : L.REPLY[id][Math.sign(f) + 1];
@@ -382,6 +391,6 @@ JSON으로 답하라: heard(카이가 한 말의 뜻을 짧게), line(${u.name}�
   }
 
   const mateLine = k => L.MATE[k] && fresh(L.MATE[k]);
-  root.Brain = { mateLine, judge, plot, foePrompt, link, connectAny, hasGemini, connect, connectClaude, decide, fallback, campLine, campReply, orderFor, relWord, battlePrompt, systemPrompt };
+  root.Brain = { mateLine, judge, plot, basePlot, patience, foePrompt, link, connectAny, hasGemini, connect, connectClaude, decide, fallback, campLine, campReply, orderFor, relWord, battlePrompt, systemPrompt };
   if (typeof module !== 'undefined') module.exports = root.Brain;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -203,9 +203,25 @@
   // 플레이어가 고민하는 동안 적도 생각한다. 끝나면 노리는 대상이 화면에 나온다.
   function startPlot(me) {
     if (S.plotted === S.round) return;
-    const job = Brain.plot(S).then(p => { if (me !== run) return; plots = S.plots = p; S.plotted = S.round; plotting = null; drawUnits(); drawPlots(); if (resolveTurn) checkpoint(); });
+    let done = false; const take = p => { if (me !== run || done) return; done = true; plots = S.plots = p; S.plotted = S.round; plotting = null; drawUnits(); drawPlots(); if (resolveTurn) checkpoint(); };
+    const job = Brain.plot(S, () => me === run && !done).then(take);
     if (Brain.link.live) plotting = job;
+    job.settle = () => Promise.race([job, late(Brain.patience() / 2)]).then(() => take(Brain.basePlot(S))); // 늦으면 기본 작전으로 간다
     return job;
+  }
+  const late = ms => new Promise(r => setTimeout(r, ms));
+
+  // ---- 동료의 생각 ----
+  // 앞사람의 행동이 정해지면 결과도 정해진다. 그래서 그 연출이 나오는 동안 다음 동료가 미리 생각한다.
+  function ponder(from) {
+    if (R.outcome(S)) return null;
+    const id = MATES.slice(from).find(k => R.get(S, k).hp > 0); if (!id) return null;
+    const p = { id, d: null }; p.job = Brain.decide(S, id).then(d => { p.d = d; }); return p;
+  }
+  async function answer(p) {
+    await null; if (!p.d && Brain.link.live) { bubble(p.id, '음', true); await Promise.race([p.job, late(Brain.patience())]); }
+    else if (!p.d) await p.job;
+    return p.d || { ...Brain.fallback(S, p.id), error: 'AI 답이 늦음' };
   }
 
   // ---- 플레이어 차례 ----
@@ -309,7 +325,7 @@
   async function battle(me) {
     phase = 'battle'; gain = {}; $('fire').hidden = true; scene(R.STAGES[S.stage].key); tuneUp();
     for (;;) {
-      turn = 'kai'; follow('play'); hush(); plots = S.plots || {}; plotting = null; const plan = startPlot(me); drawUnits(); drawMinds(); checkpoint();
+      turn = 'kai'; follow('play'); hush(); plots = S.plots || {}; plotting = null; const plan = startPlot(me); let next = null; const ready = async () => { await plan?.settle(); return me === run ? ponder(0) : null; }; drawUnits(); drawMinds(); checkpoint();
       if (R.get(S, 'kai').hp > 0) {
         say(S.round === 1 ? `<b>${R.STAGES[S.stage].name}</b> 적이 길을 막았다.${S.journey > 1 && !S.stage ? `<br>${S.journey}번째 여행이라 적이 더 강해졌다.` : S.journey === 1 && !S.stage ? '<br>동료의 말은 화면을 누르면 넘어간다.' : ''}` : '');
         drawPlay();
@@ -318,18 +334,16 @@
         gain = {};
         const text = $('order').value; setOrder(text);
         $('play').innerHTML = `<h2>동료들의 차례</h2><p>명령: ${S.order ? `“${esc(S.order)}”` : '알아서 판단'}</p>`;
-        await show(R.perform(S, 'kai', id));
+        const ev = R.perform(S, 'kai', id); next = ready(); await show(ev);
       } else $('play').innerHTML = '<h2>카이가 쓰러졌다</h2><p>동료들이 스스로 싸운다.</p>';
-      if (plotting) { say('적들이 작전을 짜는 중이다.'); for (const f of R.live(S.foes).slice(0, 1)) bubble(f.id, '음', true); }
-      await plan; if (me !== run) return; hush();
-      for (const id of MATES) {
-        if (R.outcome(S) || R.get(S, id).hp <= 0) continue;
-        turn = id; view[id] = { busy: true }; drawMinds(); follow('minds', id); drawTurns(); if (Brain.link.live) bubble(id, '음', true);
-        const d = await Brain.decide(S, id);
+      next = await (next || ready()); if (me !== run) return; hush();
+      while (next) {
+        const id = next.id; turn = id; view[id] = { busy: true }; drawMinds(); follow('minds', id); drawTurns();
+        const d = await answer(next);
         if (me !== run) return;
         view[id] = d; drawMinds(); drawBrain();
         if (d.refuse) { R.remember(R.get(S, id), `카이의 "${S.order}" 명령을 거부했다`, 1, 'refuse'); log(`${R.get(S, id).name}: 명령 거부`); }
-        await show(R.perform(S, id, d.action), d.line);
+        const ev = R.perform(S, id, d.action); next = ponder(MATES.indexOf(id) + 1); await show(ev, d.line);
       }
       turn = 'foes'; drawMinds(); drawTurns();
       if (!R.outcome(S)) { say('적의 차례'); await wait(500); alive(me); }
@@ -351,11 +365,13 @@
     for (const id of MATES) R.remember(R.get(S, id), S.party.some(p => p.hp <= 0) ? `${R.STAGES[S.stage].name}에서 누군가 쓰러졌지만 겨우 이겼다` : `${R.STAGES[S.stage].name} 전투에서 모두 살아서 이겼다`, 2, 'win');
     R.rest(S); turn = null; hush(); FX.sound('win'); phase = 'camp'; camp = { who: 'rina', talks: { rina: [], born: [], sera: [] } }; view = {}; checkpoint();
     drawCampScene(); say(`모두 상처를 돌보고 물약 하나를 얻었다. 서로 호감 +2${news.map(e => `<br><b>${e.text}</b>`).join('')}`); if (news.length) FX.sound('duo');
-    for (const id of MATES) {
-      view[id] = { busy: true }; drawMinds();
+    for (const id of MATES) view[id] = { busy: true };
+    drawMinds(); drawCampLog();
+    await Promise.all(MATES.map(async id => { // 셋이 한꺼번에 생각한다
       const r = await Brain.campLine(S, id); if (me !== run || phase !== 'camp') return;
       view[id] = r; camp.talks[id].push({ who: R.get(S, id).name, text: r.line }); drawCampLog(); drawMinds();
-    }
+    }));
+    if (me !== run || phase !== 'camp') return;
     checkpoint();
   }
   function drawCampScene() { Skin.prepare?.(R.STAGES[S.stage + 1]); follow('play'); scene('camp'); $('fire').innerHTML = FIRE; $('fire').hidden = false; drawUnits(); drawCamp(); drawMinds(); }
@@ -386,7 +402,7 @@
     say(won ? '<b>승리</b> 재의 용을 물리쳤다.' : '<b>패배</b> 일행이 모두 쓰러졌다.');
     $('play').innerHTML = `<h2>${won ? '여행이 끝났다' : '다시 도전할까?'}</h2><p>${won ? '되찾은 다리를 건너 집으로 돌아간다. 동료들이 이번 여행을 돌아본다.' : '다른 명령을 내리거나 모닥불에서 다른 말을 건네 보자.'}</p>${won ? '<button type="button" class="go" id="again">기억을 안고 다시 떠나기</button> ' : Save.get('stage') ? '<button type="button" class="go" id="retry">이 전투 다시 하기</button> ' : ''}<button type="button" id="start">처음부터 다시</button>${won ? '<p class="thought" style="margin-top:8px">다시 떠나면 동료의 기억, 호감도, 합동기가 이어진다. 대신 적은 더 강해진다.</p>' : ''}`;
     if (!loaded) view = {}; drawMinds(); checkpoint();
-    if (won) for (const id of MATES) { if (view[id]?.line) continue; view[id] = { busy: true }; drawMinds(); const r = await Brain.campLine(S, id, true); if (me !== run) return; view[id] = r; drawMinds(); checkpoint(); }
+    if (won) await Promise.all(MATES.filter(id => !view[id]?.line).map(async id => { view[id] = { busy: true }; drawMinds(); const r = await Brain.campLine(S, id, true); if (me !== run) return; view[id] = r; drawMinds(); checkpoint(); }));
   }
 
   function title() {
