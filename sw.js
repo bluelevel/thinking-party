@@ -1,6 +1,6 @@
 // 온라인이면 서버의 최신 파일을 쓰고(받은 것은 캐시에 저장), 오프라인이거나 서버가 2초 안에
 // 답하지 않으면 캐시로 연다. 늦게 온 서버 응답도 캐시에 저장되어 다음에 열 때 반영된다.
-const CACHE = 'thinking-party-v17';
+const CACHE = 'thinking-party-v18';
 const FILES = ['./', 'index.html', 'style.css', 'rules.js', 'gemini.js', 'lines.js', 'ai.js', 'scenery.js', 'skin.js', 'sprites.js', 'gl.js', 'fx.js', 'music.js', 'save.js', 'ui.js', 'manifest.webmanifest', 'fonts/blackhan.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
   'art/bat1.webp', 'art/bat2.webp', 'art/born.webp', 'art/born_arm.webp', 'art/dragon.webp', 'art/ember.webp', 'art/faces.webp', 'art/goblin.webp', 'art/golem.webp', 'art/kai.webp', 'art/kai_arm.webp', 'art/moods.webp', 'art/mush1.webp', 'art/mush2.webp', 'art/rina.webp', 'art/rina_arm.webp', 'art/sera.webp', 'art/sera_arm.webp', 'art/shaman.webp', 'art/toad.webp', 'art/troll.webp', 'art/wolf1.webp', 'art/wolf2.webp'];
 const WAIT = 2000;
