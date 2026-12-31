@@ -143,7 +143,7 @@ h1 span::before{content:attr(data-t);content:attr(data-t)/'';position:absolute;i
 [data-phase=title] main{position:static}[data-phase=title] #stage{position:absolute;inset:0}
 [data-phase=title] #allies{left:0;right:0;bottom:29%;height:0}
 [data-phase=title] .unit{position:absolute;bottom:0;max-width:none;width:54%}[data-phase=title] .unit .fig .pic{width:100%;margin:0;height:auto;aspect-ratio:142/158}
-[data-phase=title] .kai{left:23%;bottom:-6cqh;z-index:4;width:60%}[data-phase=title] .rina{left:-7%;bottom:-1cqh;z-index:3}[data-phase=title] .born{left:52%;bottom:0;z-index:2;width:58%}[data-phase=title] .sera{left:18%;bottom:12cqh;z-index:1;width:56%}
+[data-phase=title] .kai{left:17%;bottom:-6cqh;z-index:4;width:60%}[data-phase=title] .rina{left:-11%;bottom:-1cqh;z-index:3}[data-phase=title] .born{left:44%;bottom:1cqh;z-index:2;width:58%}[data-phase=title] .sera{left:19%;bottom:13cqh;z-index:1;width:56%}
 
 /* ---- 아래 조작판 ---- */
 #desk,#logbox{flex:none;position:relative;height:var(--desk);background:linear-gradient(#34225f,#1b1038 70%);border-top:3px solid var(--gold);box-shadow:0 -3px 0 var(--out),inset 0 3px 0 #ffffff1f;z-index:9}
@@ -235,7 +235,7 @@ textarea{width:100%;font:16px/1.4 ui-monospace,monospace;padding:8px 12px;border
 #play h2{display:none}[data-phase=end] #play h2{display:flex}.skill{min-height:84px;padding:4px 1px 5px}.skill .art{width:38px;height:38px}.skill .ico{width:32px;height:32px}.skill .face{width:38px;height:38px}.cd{line-height:38px}.skill strong{margin-top:3px;font-size:14.5px}.skill small{font-size:11.500px}
 .keys{margin-bottom:7px}.chips{margin-top:6px}.duos{margin-bottom:7px}#foes .big:not(.dragon) .aim{top:5px}.cutin{top:26%;height:100px}.tag b{font-size:13px}.hpbar{height:14px}.hp{font-size:11px;line-height:11px}
 #turns:not(.route){display:none}#turns.route{top:38px}#turns.route li{width:28px;height:28px}#ticker,[data-phase=camp] #ticker{top:11px;left:10px;right:62px;transform:none;width:auto;max-width:none;font-size:14px;padding:3px 10px}body:has(#ticker:not(:empty)) #place{visibility:hidden}.aim{padding:1px 4px 1px 6px}#foes .aim svg+span{position:absolute;clip-path:inset(50%)}#tabs button{min-height:44px}
-[data-phase=title] .lead{font-size:15px;margin-bottom:8px}[data-phase=title] h1{top:40px;font-size:66px}[data-phase=title] #allies{bottom:35%}[data-phase=title] .unit{width:44%}[data-phase=title] .kai{left:27%;width:48%}[data-phase=title] .born{width:46%}[data-phase=title] .sera{left:24%;width:44%}[data-phase=title] .rina{left:3%}
+[data-phase=title] .lead{font-size:15px;margin-bottom:8px}[data-phase=title] h1{top:40px;font-size:66px}[data-phase=title] #allies{bottom:35%}[data-phase=title] .unit{width:44%}[data-phase=title] .kai{left:25%;width:48%}[data-phase=title] .born{left:50%;width:46%}[data-phase=title] .sera{left:24%;width:44%}[data-phase=title] .rina{left:3%}
 [data-phase=title] #play:has(#resume) .lead{display:none}body[data-phase=title]:has(#resume) #allies{bottom:38%}[data-phase=title] #desk{padding-top:40px}.k-foe strong{font-size:13px}
 }
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-iteration-count:1!important;transition:none!important}.pop{animation:none!important}#motes{display:none}}
