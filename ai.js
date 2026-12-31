@@ -81,7 +81,7 @@ ${resting(u)}할 수 있는 행동:\n${legal(s, id).map(a => `- ${a.label} (${a.
 ${voice(u, true)}
 적은 아군이 모두 움직인 뒤에 공격한다. 그래서 적을 먼저 쓰러뜨리면 그 적의 공격도 사라진다. 처치 확률이 있는 공격이 있으면, 위급해도 방어만 하지 말고 마무리를 노릴지 따져 봐라.
 네 성격, 관계, 기억, 명령을 모두 따져 행동 하나를 골라라. 명령은 보통 따르지만, 네 성격이나 상황에 맞지 않으면 거부해도 된다.
-JSON으로 답하라: thought(남에게 말하지 않는 솔직한 속마음, 혼잣말로 열 단어 이내의 짧은 한 문장${id === 'sera' ? '. 겉으로 하는 말과 달리 동료를 아끼는 진심을 드러낸다' : ''}), order(카이의 명령을 "따름" 또는 "거부"), action(위 목록의 행동 이름), line(고른 행동을 하며 ${u.name}의 말투로 내뱉는 짧고 재치 있는 한마디, 스무 자 안팎)`;
+JSON으로 답하라: thought(남에게 말하지 않는 솔직한 속마음, 혼잣말로 열 단어 이내의 짧은 한 문장${id === 'sera' ? '. 겉으로 하는 말과 달리 동료를 아끼는 진심을 드러낸다' : ''}), order(카이의 명령을 "따름" 또는 "거부"), action(위 목록의 행동 이름), line(고른 행동을 하며 ${u.name}의 말투로 내뱉는 짧고 재치 있는 한마디, 스무 자 안팎), other(네 차례 전에 노리던 적이 먼저 쓰러지거나 살릴 동료가 이미 나았을 때 대신 할 행동 이름. action과 다른 상대나 다른 기술), otherLine(other를 하며 내뱉는 한마디, 스무 자 안팎)`;
   }
   const str = max => ({ type: 'string', minLength: 2, maxLength: max });
   const obj = props => ({ type: 'object', properties: props, required: Object.keys(props), additionalProperties: false });
@@ -259,15 +259,17 @@ JSON으로 답하라: thought(남에게 말하지 않는 솔직한 속마음, �
     return { action: a.id, label: a.label, thought: thought || fresh(L.THINK[id]), line: speak(s, u, a), refuse: false, by: 'rule', ms: 0 };
   }
 
+  const NEXT = { rina: '앗, 그럼 생각해 둔 다른 방법으로 해야지.', born: '흥, 그럼 다음 수로 간다.', sera: '이럴 줄 알고 하나 더 생각해 뒀어.' };
   async function decide(s, id) {
     if (!link.live) return fallback(s, id);
     const acts = legal(s, id), t0 = Date.now();
     try {
       const j = await ask(id, battlePrompt(s, id), obj({
-        thought: str(70), order: { type: 'string', enum: ['따름', '거부'] }, action: { type: 'string', enum: acts.map(a => a.label) }, line: str(60) }));
+        thought: str(70), order: { type: 'string', enum: ['따름', '거부'] }, action: { type: 'string', enum: acts.map(a => a.label) }, line: str(60), other: { type: 'string', enum: acts.map(a => a.label) }, otherLine: str(60) }), undefined, undefined, 300);
       const a = acts.find(x => x.label === j.action);
       if (!a) throw new Error('목록에 없는 행동');
-      return { action: a.id, label: a.label, thought: clean(j.thought), line: spoke(id, clean(j.line)), refuse: !!orderFor(s, id) && j.order === '거부', by: 'ai', ms: Date.now() - t0 };
+      const b = acts.find(x => x.label === j.other && x !== a); // 상황이 바뀌면 쓸 두 번째 수
+      return { other: b && { action: b.id, label: b.label, thought: NEXT[id], line: clean(j.otherLine) }, action: a.id, label: a.label, thought: clean(j.thought), line: spoke(id, clean(j.line)), refuse: !!orderFor(s, id) && j.order === '거부', by: 'ai', ms: Date.now() - t0 };
     } catch (e) {
       return { ...fallback(s, id), error: e.name === 'TimeoutError' ? '응답 시간 초과' : e instanceof TypeError ? 'AI 연결 끊김' : e.message };
     }

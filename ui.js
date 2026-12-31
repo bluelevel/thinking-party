@@ -214,26 +214,38 @@
   // ---- 동료의 생각 ----
   // 카이의 행동을 고르는 동안 셋이 모두 미리 생각해 둔다. 누가 움직일 때마다 think()가 남은 동료의 상황을 다시 보고, 달라진 사람만 새로 묻는다.
   let drafts = {};
-  // 이 값이 바뀌면 미리 한 생각은 버린다: 명령, 할 수 있는 행동, 살아 있는 적과 노리는 상대, 새로 생긴 마무리 기회, 위험한 아군
-  const situation = id => { const acts = R.legal(S, id), sure = p => p >= .7;
-    return JSON.stringify([S.round, Brain.orderFor(S, id), acts.map(a => a.id), R.live(S.foes).map(f => [f.id, f.intent.sweep || f.intent.target, !!f.frozen]),
-      [...new Set(acts.flatMap(a => [...(sure(a.kill || 0) ? [a.target] : []), ...(a.falls || []).filter(f => sure(f[1])).map(f => f[0])]))].sort(), S.party.map(p => p.hp <= 0 ? 0 : p.hp / p.max < .4 ? 1 : 2)]); };
+  // 카이의 행동은 아홉 가지쯤이지만 동료의 상황이 달라지는 경우는 열에 하나다. 그때 쓸 두 번째 수(other)도 함께 받아 두므로, 둘 다 못 쓸 때만 새로 묻는다.
+  const kills = a => [...(a.kill >= .7 ? [a.target] : []), ...(a.falls || []).filter(f => f[1] >= .7).map(f => f[0])]; // 거의 확실히 쓰러뜨리는 적
+  const chances = id => [...new Set(R.legal(S, id).flatMap(kills))];
+  const topic = id => `${S.round}|${Brain.orderFor(S, id)}`; // 라운드나 명령이 바뀌면 처음부터 다시 생각한다
+  function usable(id, p) { // 미리 한 생각 가운데 지금도 말이 되는 수. 없으면 null
+    if (p.d.by !== 'ai') return null;
+    const acts = R.legal(S, id), chance = chances(id).some(f => !p.chances.includes(f)); // 그사이 마무리할 기회가 생겼나
+    const fits = c => { const a = c && acts.find(x => x.id === c.action); if (!a) return false; const t = a.target && R.get(S, a.target); return !(a.skill === 'heal' && t.hp / t.max >= .9 && !t.poison) && (!chance || kills(a).length > 0); };
+    return fits(p.d) ? p.d : fits(p.d.other) ? { ...p.d, ...p.d.other } : null;
+  }
   const waiting = from => R.outcome(S) ? [] : MATES.slice(from).filter(k => R.get(S, k).hp > 0);
   function think(from) {
     if (!Brain.link.live) return;
     waiting(from).forEach((id, i) => {
-      const old = drafts[id], now = situation(id), failed = old?.d && old.d.by !== 'ai';
-      if (old && old.now === now && (!failed || old.again)) return;
+      const old = drafts[id], same = old && old.topic === topic(id), failed = old?.d && old.d.by !== 'ai';
+      if (same && (!old.d || (failed ? old.again : usable(id, old)))) return;
       if (old && i && Brain.crowded()) return; // 요청이 몰리면 바로 다음 차례인 동료만 새로 묻는다
-      const p = drafts[id] = { now, d: null, again: failed }; p.job = Brain.decide(S, id).then(d => { p.d = d; });
+      const p = drafts[id] = { topic: topic(id), chances: chances(id), d: null, again: same && failed }; p.job = Brain.decide(S, id).then(d => { p.d = d; });
     });
   }
   async function answer(id) {
-    const p = drafts[id]; if (!p || p.now !== situation(id)) return Brain.link.live ? hurry(id) : Brain.decide(S, id);
-    if (!p.d) { bubble(id, '음', true); await Promise.race([p.job, late(Brain.patience())]); }
-    return p.d?.by === 'ai' ? p.d : { ...Brain.fallback(S, id), error: p.d?.error || 'AI 답이 늦음' };
+    if (!Brain.link.live && !drafts[id]?.d) return Brain.decide(S, id);
+    const end = Date.now() + Brain.patience(), at = MATES.indexOf(id); let error;
+    for (;;) {
+      think(at); const p = drafts[id]; if (!p) break;
+      if (!p.d) { await null; bubble(id, '음', true); await Promise.race([p.job, late(Math.max(0, end - Date.now()))]); }
+      if (!p.d) { error = 'AI 답이 늦음'; break; }
+      const d = p.topic === topic(id) && usable(id, p); if (d) return d;
+      error = p.d.error; if (p.d.by !== 'ai' || Date.now() >= end || !Brain.link.live) break;
+    }
+    return { ...Brain.fallback(S, id), error: error || 'AI 답이 늦음' };
   }
-  const hurry = id => { delete drafts[id]; think(MATES.indexOf(id)); return drafts[id] ? answer(id) : Brain.decide(S, id); };
 
   // ---- 플레이어 차례 ----
   const orderHtml = () => `<label for="order">동료에게 내릴 명령 (자유롭게 입력)</label><div class="say"><input id="order" maxlength="60" autocomplete="off" value="${esc(S.order)}" placeholder="예: 보른, 리나를 지켜 줘"></div>
