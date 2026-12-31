@@ -60,6 +60,14 @@ ${memo(u)}`;
     const l = u.skills.filter(k => R.cooling(u, k)).map(k => `${R.SKILLS[k].name}(${R.cooling(u, k)}라운드 뒤)`);
     return l.length ? `아직 다시 쓸 수 없는 기술: ${l.join(', ')}\n` : '';
   };
+  // AI에게 보여 줄 행동. AI는 겁이 나면 멀쩡할 때도 방어를 고르므로, 방어할 까닭이 있을 때만 목록에 넣는다:
+  // 막으라는 명령, 공격받을 참인데 체력이 낮음, 마법사의 마력이 바닥남(두 번 잇따라는 안 되고, 마무리할 기회가 없을 때)
+  function options(s, id) {
+    const u = get(s, id), acts = legal(s, id), aimed = live(s.foes).some(f => !f.frozen && (f.intent.sweep || R.realTarget(s, f) === u));
+    const ordered = /방어|막아|버티|버텨|지켜|수비|조심|쉬어|아껴|모아/.test(orderFor(s, id)), weak = aimed && u.hp / u.max < .45;
+    const dry = u.mp < ({ rina: 6, sera: 8 }[id] || 0) && !/^방어/.test(u.last || '') && !acts.some(a => a.kill >= .5);
+    return ordered || weak || dry ? acts : acts.filter(a => a.skill !== 'guard');
+  }
   function battlePrompt(s, id) {
     const u = get(s, id), pct = x => Math.round(x.hp / x.max * 100);
     const state = x => x.hp <= 0 ? '쓰러짐' : `HP ${x.hp}/${x.max}${pct(x) < 35 ? ' (위험)' : ''}${x.poison ? ' (독에 걸림, 치유하면 풀림)' : ''}${x.shield ? `, 보호막 ${x.shield}` : ''}`;
@@ -76,10 +84,10 @@ ${memo(u)}`;
 적:\n${live(s.foes).map(foe).join('\n')}
 카이의 명령: ${orderFor(s, id) ? `"${orderFor(s, id)}"` : '없음 (알아서 판단)'}
 
-${resting(u)}할 수 있는 행동:\n${legal(s, id).map(a => `- ${a.label} (${a.hint})`).join('\n')}
+${resting(u)}할 수 있는 행동:\n${options(s, id).map(a => `- ${a.label} (${a.hint})`).join('\n')}
 
 ${voice(u, true)}
-적은 아군이 모두 움직인 뒤에 공격한다. 그래서 적을 먼저 쓰러뜨리면 그 적의 공격도 사라진다. 처치 확률이 있는 공격이 있으면, 위급해도 방어만 하지 말고 마무리를 노릴지 따져 봐라.
+적은 아군이 모두 움직인 뒤에 공격한다. 그래서 적을 먼저 쓰러뜨리면 그 적의 공격도 사라진다. 처치 확률이 있는 공격이 있으면, 위급해도 방어만 하지 말고 마무리를 노릴지 따져 봐라. 급히 치료하거나 지켜 줄 사람이 없으면 공격해라. 그래야 싸움이 빨리 끝나 모두 덜 다친다.
 네 성격, 관계, 기억, 명령을 모두 따져 행동 하나를 골라라. 명령은 보통 따르지만, 네 성격이나 상황에 맞지 않으면 거부해도 된다.
 JSON으로 답하라: thought(남에게 말하지 않는 솔직한 속마음, 혼잣말로 열 단어 이내의 짧은 한 문장${id === 'sera' ? '. 겉으로 하는 말과 달리 동료를 아끼는 진심을 드러낸다' : ''}), order(카이의 명령을 "따름" 또는 "거부"), action(위 목록의 행동 이름), line(고른 행동을 하며 ${u.name}의 말투로 내뱉는 짧고 재치 있는 한마디, 스무 자 안팎), other(네 차례 전에 노리던 적이 먼저 쓰러지거나 살릴 동료가 이미 나았을 때 대신 할 행동 이름. action과 다른 상대나 다른 기술), otherLine(other를 하며 내뱉는 한마디, 스무 자 안팎)`;
   }
@@ -262,7 +270,7 @@ JSON으로 답하라: thought(남에게 말하지 않는 솔직한 속마음, �
   const NEXT = { rina: '앗, 그럼 생각해 둔 다른 방법으로 해야지.', born: '흥, 그럼 다음 수로 간다.', sera: '이럴 줄 알고 하나 더 생각해 뒀어.' };
   async function decide(s, id) {
     if (!link.live) return fallback(s, id);
-    const acts = legal(s, id), t0 = Date.now();
+    const acts = options(s, id), t0 = Date.now();
     try {
       const j = await ask(id, battlePrompt(s, id), obj({
         thought: str(70), order: { type: 'string', enum: ['따름', '거부'] }, action: { type: 'string', enum: acts.map(a => a.label) }, line: str(60), other: { type: 'string', enum: acts.map(a => a.label) }, otherLine: str(60) }), undefined, undefined, 300);
@@ -396,6 +404,6 @@ JSON으로 답하라: heard(카이가 한 말의 뜻을 짧게), line(${u.name}�
   }
 
   const mateLine = k => L.MATE[k] && fresh(L.MATE[k]);
-  root.Brain = { mateLine, judge, plot, basePlot, patience, crowded, foePrompt, link, connectAny, hasGemini, connect, connectClaude, decide, fallback, campLine, campReply, orderFor, relWord, battlePrompt, systemPrompt };
+  root.Brain = { options, mateLine, judge, plot, basePlot, patience, crowded, foePrompt, link, connectAny, hasGemini, connect, connectClaude, decide, fallback, campLine, campReply, orderFor, relWord, battlePrompt, systemPrompt };
   if (typeof module !== 'undefined') module.exports = root.Brain;
 })(typeof window !== 'undefined' ? window : globalThis);

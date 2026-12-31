@@ -20,6 +20,6 @@ await q.click('#menu');await q.click('#saves');await q.fill('#code',evil);await 
 // 끝까지, 기억 이어가기
 await p.goto(U);await p.click('#resume');await play(p,async()=>{if(await p.$('#leave'))await p.click('#leave');return !!await p.$('#again')||!!await p.$('#retry')});
 if(await p.$('#retry')){await p.click('#retry');await p.waitForSelector('[data-skill]');ok('진 전투 다시 하기: 1라운드',/1라운드/.test(await p.innerText('#place')))}
-await p.evaluate(()=>{const d=Save.get('auto');d.phase='end';d.S.stage=Rules.LAST;d.S.foes.forEach(f=>f.hp=0);d.S.party[1].rel.born=80;d.S.duo=true;Save.put('2',d)});await p.click('#menu');await p.click('#saves');await p.click('[data-load="2"]');await p.waitForSelector('#again');await p.click('#again');await p.waitForSelector('[data-skill]');
+await p.evaluate(()=>{const d=Save.get('auto');d.phase='end';d.S.stage=Rules.LAST;d.S.foes=Rules.STAGES[Rules.LAST].foes.map(f=>({id:f.id}));d.S.foes.forEach(f=>f.hp=0);d.S.party[1].rel.born=80;d.S.duo=true;Save.put('2',d)});await p.click('#menu');await p.click('#saves');await p.click('[data-load="2"]');await p.waitForSelector('#again');await p.click('#again');await p.waitForSelector('[data-skill]');
 ok('다음 여행: 호감 유지',/깊이 신뢰 80/.test(await p.innerText('#mind-rina')));ok('다음 여행: 기억과 표시',/여행을 무사히/.test(await p.innerText('#mind-rina'))&&/2번째 여행/.test(await p.innerText('#place')));
 console.log('오류',er);await b.close()})()
