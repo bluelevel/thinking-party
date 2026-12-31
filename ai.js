@@ -153,7 +153,10 @@ JSON으로 답하라: thought(남에게 말하지 않는 솔직한 속마음, �
       throw new Error(e instanceof SyntaxError ? 'AI 답을 읽지 못함' : 'AI 응답 없음');
     }
   }
+  // 최근 1분 동안 보낸 요청 수. 너무 몰리면 사용량 제한에 걸린다
+  const sent = [], crowded = () => { while (sent[0] < Date.now() - 60000) sent.shift(); return sent.length >= 11; };
   async function ask(id, user, schema, ms, system = systemPrompt(id), max = 220) {
+    sent.push(Date.now());
     if (link.gemini) return askGemini(system, user, schema, ms);
     if (link.claude) try {
       return await link.claude.json(`${system}\n\n${user}\n\n다음 JSON 스키마에 맞는 JSON 하나만 출력하라: ${JSON.stringify(schema)}`, { cache: false, signal: AbortSignal.timeout(ms || 45000) });
@@ -391,6 +394,6 @@ JSON으로 답하라: heard(카이가 한 말의 뜻을 짧게), line(${u.name}�
   }
 
   const mateLine = k => L.MATE[k] && fresh(L.MATE[k]);
-  root.Brain = { mateLine, judge, plot, basePlot, patience, foePrompt, link, connectAny, hasGemini, connect, connectClaude, decide, fallback, campLine, campReply, orderFor, relWord, battlePrompt, systemPrompt };
+  root.Brain = { mateLine, judge, plot, basePlot, patience, crowded, foePrompt, link, connectAny, hasGemini, connect, connectClaude, decide, fallback, campLine, campReply, orderFor, relWord, battlePrompt, systemPrompt };
   if (typeof module !== 'undefined') module.exports = root.Brain;
 })(typeof window !== 'undefined' ? window : globalThis);

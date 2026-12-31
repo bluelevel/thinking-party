@@ -212,17 +212,28 @@
   const late = ms => new Promise(r => setTimeout(r, ms));
 
   // ---- 동료의 생각 ----
-  // 앞사람의 행동이 정해지면 결과도 정해진다. 그래서 그 연출이 나오는 동안 다음 동료가 미리 생각한다.
-  function ponder(from) {
-    if (R.outcome(S)) return null;
-    const id = MATES.slice(from).find(k => R.get(S, k).hp > 0); if (!id) return null;
-    const p = { id, d: null }; p.job = Brain.decide(S, id).then(d => { p.d = d; }); return p;
+  // 카이의 행동을 고르는 동안 셋이 모두 미리 생각해 둔다. 누가 움직일 때마다 think()가 남은 동료의 상황을 다시 보고, 달라진 사람만 새로 묻는다.
+  let drafts = {};
+  // 이 값이 바뀌면 미리 한 생각은 버린다: 명령, 할 수 있는 행동, 살아 있는 적과 노리는 상대, 새로 생긴 마무리 기회, 위험한 아군
+  const situation = id => { const acts = R.legal(S, id), sure = p => p >= .7;
+    return JSON.stringify([S.round, Brain.orderFor(S, id), acts.map(a => a.id), R.live(S.foes).map(f => [f.id, f.intent.sweep || f.intent.target, !!f.frozen]),
+      [...new Set(acts.flatMap(a => [...(sure(a.kill || 0) ? [a.target] : []), ...(a.falls || []).filter(f => sure(f[1])).map(f => f[0])]))].sort(), S.party.map(p => p.hp <= 0 ? 0 : p.hp / p.max < .4 ? 1 : 2)]); };
+  const waiting = from => R.outcome(S) ? [] : MATES.slice(from).filter(k => R.get(S, k).hp > 0);
+  function think(from) {
+    if (!Brain.link.live) return;
+    waiting(from).forEach((id, i) => {
+      const old = drafts[id], now = situation(id), failed = old?.d && old.d.by !== 'ai';
+      if (old && old.now === now && (!failed || old.again)) return;
+      if (old && i && Brain.crowded()) return; // 요청이 몰리면 바로 다음 차례인 동료만 새로 묻는다
+      const p = drafts[id] = { now, d: null, again: failed }; p.job = Brain.decide(S, id).then(d => { p.d = d; });
+    });
   }
-  async function answer(p) {
-    await null; if (!p.d && Brain.link.live) { bubble(p.id, '음', true); await Promise.race([p.job, late(Brain.patience())]); }
-    else if (!p.d) await p.job;
-    return p.d || { ...Brain.fallback(S, p.id), error: 'AI 답이 늦음' };
+  async function answer(id) {
+    const p = drafts[id]; if (!p || p.now !== situation(id)) return Brain.link.live ? hurry(id) : Brain.decide(S, id);
+    if (!p.d) { bubble(id, '음', true); await Promise.race([p.job, late(Brain.patience())]); }
+    return p.d?.by === 'ai' ? p.d : { ...Brain.fallback(S, id), error: p.d?.error || 'AI 답이 늦음' };
   }
+  const hurry = id => { delete drafts[id]; think(MATES.indexOf(id)); return drafts[id] ? answer(id) : Brain.decide(S, id); };
 
   // ---- 플레이어 차례 ----
   const orderHtml = () => `<label for="order">동료에게 내릴 명령 (자유롭게 입력)</label><div class="say"><input id="order" maxlength="60" autocomplete="off" value="${esc(S.order)}" placeholder="예: 보른, 리나를 지켜 줘"></div>
@@ -250,11 +261,13 @@
     document.querySelectorAll('.unit').forEach(u => { const a = chosen && acts.find(x => x.skill === chosen && x.target === u.dataset.id); u.classList.toggle('pick', !!a); u.tabIndex = a ? 0 : -1; });
   }
   const doAct = id => { if (!resolveTurn) return; const f = resolveTurn; resolveTurn = null; chosen = null; document.querySelectorAll('.pick').forEach(u => { u.classList.remove('pick'); u.tabIndex = -1; }); f(id); };
-  $('play').addEventListener('input', e => { if (e.target.id === 'order') setOrder(e.target.value); });
+  // 명령이 바뀌면 그 명령을 두고 다시 생각한다. 여러 번 바꿔도 마지막 것만 묻는다
+  let mulling; const rethink = ms => { clearTimeout(mulling); mulling = setTimeout(() => { if (resolveTurn && phase === 'battle' && !plotting) think(0); }, ms); };
+  $('play').addEventListener('input', e => { if (e.target.id === 'order') { setOrder(e.target.value); rethink(1800); } });
   $('play').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     const d = b.dataset; FX.sound('click');
-    if ('order' in d) { setOrder(ORDERS[d.order]); $('order').value = S.order; }
+    if ('order' in d) { setOrder(ORDERS[d.order]); $('order').value = S.order; rethink(700); }
     else if (d.skill) { const only = R.legal(S, 'kai').find(a => a.skill === d.skill && !a.target); if (only) doAct(only.id); else { chosen = d.skill; drawPlay(); $('play').querySelector('[data-act]').focus({ preventScroll: true }); } }
     else if ('back' in d) { chosen = null; drawPlay(); }
     else if (d.act) doAct(d.act);
@@ -313,7 +326,7 @@
     if (phase === 'battle' && S.round === 1) Save.put('stage', saved);
   }
   function reset() { // 화면과 진행을 비운다
-    hush(); chosen = null; resolveTurn = null; plotting = null; turn = null; gain = {}; $('fx').innerHTML = '';
+    hush(); chosen = null; resolveTurn = null; plotting = null; drafts = {}; turn = null; gain = {}; $('fx').innerHTML = '';
     $('foes').dataset.key = $('allies').dataset.key = '-'; // 빈 목록('')과 달라야 옛 그림이 지워진다
     $('log').innerHTML = ''; $('fire').hidden = true; document.body.classList.remove('lost');
     return ++run;
@@ -325,7 +338,7 @@
   async function battle(me) {
     phase = 'battle'; gain = {}; $('fire').hidden = true; scene(R.STAGES[S.stage].key); tuneUp();
     for (;;) {
-      turn = 'kai'; follow('play'); hush(); plots = S.plots || {}; plotting = null; const plan = startPlot(me); let next = null; const ready = async () => { await plan?.settle(); return me === run ? ponder(0) : null; }; drawUnits(); drawMinds(); checkpoint();
+      turn = 'kai'; follow('play'); hush(); plots = S.plots || {}; plotting = null; drafts = {}; const plan = startPlot(me); let early = true; plan ? plan.then(() => { if (early && me === run) think(0); }) : think(0); const ready = async () => { early = false; await plan?.settle(); if (me === run) think(0); }; drawUnits(); drawMinds(); checkpoint();
       if (R.get(S, 'kai').hp > 0) {
         say(S.round === 1 ? `<b>${R.STAGES[S.stage].name}</b> 적이 길을 막았다.${S.journey > 1 && !S.stage ? `<br>${S.journey}번째 여행이라 적이 더 강해졌다.` : S.journey === 1 && !S.stage ? '<br>동료의 말은 화면을 누르면 넘어간다.' : ''}` : '');
         drawPlay();
@@ -334,16 +347,17 @@
         gain = {};
         const text = $('order').value; setOrder(text);
         $('play').innerHTML = `<h2>동료들의 차례</h2><p>명령: ${S.order ? `“${esc(S.order)}”` : '알아서 판단'}</p>`;
-        const ev = R.perform(S, 'kai', id); next = ready(); await show(ev);
-      } else $('play').innerHTML = '<h2>카이가 쓰러졌다</h2><p>동료들이 스스로 싸운다.</p>';
-      next = await (next || ready()); if (me !== run) return; hush();
-      while (next) {
-        const id = next.id; turn = id; view[id] = { busy: true }; drawMinds(); follow('minds', id); drawTurns();
-        const d = await answer(next);
+        const ev = R.perform(S, 'kai', id), set = ready(); await show(ev); await set;
+      } else { $('play').innerHTML = '<h2>카이가 쓰러졌다</h2><p>동료들이 스스로 싸운다.</p>'; await ready(); }
+      if (me !== run) return; hush();
+      for (const id of MATES) {
+        if (!waiting(0).includes(id)) continue;
+        turn = id; view[id] = { busy: true }; drawMinds(); follow('minds', id); drawTurns();
+        const d = await answer(id);
         if (me !== run) return;
         view[id] = d; drawMinds(); drawBrain();
         if (d.refuse) { R.remember(R.get(S, id), `카이의 "${S.order}" 명령을 거부했다`, 1, 'refuse'); log(`${R.get(S, id).name}: 명령 거부`); }
-        const ev = R.perform(S, id, d.action); next = ponder(MATES.indexOf(id) + 1); await show(ev, d.line);
+        const ev = R.perform(S, id, d.action); think(MATES.indexOf(id) + 1); await show(ev, d.line);
       }
       turn = 'foes'; drawMinds(); drawTurns();
       if (!R.outcome(S)) { say('적의 차례'); await wait(500); alive(me); }
